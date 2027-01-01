@@ -3,7 +3,7 @@ fs.mkdirSync('dist/server', { recursive: true })
 const pool = fs.readFileSync('dictionary/answers.txt', 'utf8').trim().split(/\s+/)
 if (
   pool.length % 4 ||
-  pool.length < 2500 ||
+  pool.length < 1500 ||
   new Set(pool).size !== pool.length ||
   pool.some((w) => !/^[A-Z]{5}$/.test(w))
 )

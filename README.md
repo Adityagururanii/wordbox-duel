@@ -80,11 +80,11 @@ A browser keeps its player key in local storage. Names are display labels, not v
 - word frequency from [FrequencyWords](https://github.com/hermitdave/FrequencyWords) (CC BY-SA 4.0);
 - US and British spelling from [wooorm/dictionaries](https://github.com/wooorm/dictionaries) (see each dictionary's licence there).
 
-A new guess needs a definition. A new answer also has to be common and spelled in lower case, which leaves out names. Offensive and sexual words, plurals and Roman numerals are rejected. New answers join the deck at its next shuffle. To force a rebuild, run `DELETE FROM word_runs` on the database.
+A new word needs a definition and has to be among the 30,000 most frequent. A new answer also has to be spelled in lower case, which leaves out names. Offensive and sexual words, plurals and Roman numerals are rejected. New answers join the deck at its next shuffle. To force a rebuild, run `DELETE FROM word_runs` on the database.
 
 ## Dictionaries
 
-The game accepts 6,908 five-letter guesses and selects answers from a filtered set of 3,052 words. The server reserves four words per room across all games, including rooms that nobody joins. One rotation covers 763 rooms. A new shuffle keeps the most recent quarter out of the first quarter of the next rotation.
+The game accepts 6,908 five-letter guesses and selects answers from a filtered set of 1,976 common words. The server reserves four words per room across all games, including rooms that nobody joins. One rotation covers 494 rooms. A new shuffle keeps the most recent quarter out of the first quarter of the next rotation.
 
 The lists use [an-array-of-english-words](https://www.npmjs.com/package/an-array-of-english-words), filtered for answers with [dictionary-en](https://www.npmjs.com/package/dictionary-en) [nspell](https://www.npmjs.com/package/nspell) and the headwords in [Wordset](https://github.com/wordset/wordset-dictionary) (CC BY-SA 4.0). Every guess has a meaning: it is a Wordset word, a form of one, or in the spelling dictionary. Some come from [dwyl/english-words](https://github.com/dwyl/english-words) (public domain). The interface embeds the Fredoka font ([licence](licenses/Fredoka-OFL.txt)). See [MIT.txt](dictionary/MIT.txt), [SCOWL.txt](dictionary/SCOWL.txt) and [WORDSET.txt](dictionary/WORDSET.txt) for third-party notices.
 
@@ -94,7 +94,8 @@ To regenerate the lists from the repository root, run the following commands.
 npm install --no-save --package-lock=false an-array-of-english-words@2.0.0 dictionary-en@4.0.0 nspell@2.1.5
 git clone --depth 1 https://github.com/wordset/wordset-dictionary ../wordset-dictionary
 git clone --depth 1 https://github.com/dwyl/english-words ../english-words
-node dictionary/generate.mjs ../wordset-dictionary ../english-words
+curl -o ../en_50k.txt https://raw.githubusercontent.com/hermitdave/FrequencyWords/master/content/2018/en/en_50k.txt
+node dictionary/generate.mjs ../wordset-dictionary ../english-words ../en_50k.txt
 npm test
 ```
 

@@ -9,7 +9,7 @@ export const SOURCES = {
   spellingGB: RAW + 'wooorm/dictionaries/main/dictionaries/en-GB/index.dic',
 }
 // Bump when the rules below change, so the list is rebuilt even if no source did.
-export const RULES = '1'
+export const RULES = '2'
 
 // Nobody reviews these additions, so err on the side of leaving a word out.
 const BLOCKED = new Set(
@@ -17,7 +17,7 @@ const BLOCKED = new Set(
     'bedim fuggy trons bimbo bitch asses arses balls boobs boner cocks cunts dicks dildo fanny fucks ' +
     'horny jerks kikes negro nigga penis prick pussy raped rapes semen shits sluts spics sperm tits ' +
     'titty twats vulva whore wanks farts assed sucks skank queef jizzy faggy dykey spunk pubes coons ' +
-    'homos gooks chink honky spick dykes pervs perve twink gipsy gypsy shart'
+    'homos gooks chink honky spick dykes pervs perve twink gipsy gypsy shart ponce pommy pubic craps fatso'
   ).split(' '),
 )
 const UNSAFE =
@@ -54,8 +54,12 @@ async function* lines(stream) {
 // Returns the words the static lists lack: [{ word, answer }], upper case.
 export async function find(fetcher, guesses, answers) {
   const text = async (url) => (await get(fetcher, url)).text()
+  // Only words in real use: the 30,000 most frequent.
   const common = new Set(
-    (await text(SOURCES.frequency)).split('\n').map((line) => line.split(' ')[0]),
+    (await text(SOURCES.frequency))
+      .split('\n')
+      .slice(0, 30000)
+      .map((line) => line.split(' ')[0]),
   )
   // Ordinary words are lower case in a spelling list; names are capitalised.
   const spelled = new Set()
@@ -87,9 +91,10 @@ export async function find(fetcher, guesses, answers) {
   for (const [word, ok] of safe) {
     const upper = word.toUpperCase()
     const plural = word.endsWith('s') && !word.endsWith('ss') && plain.has(word.slice(0, -1))
-    if (!ok || plural || proper.has(word) || ROMAN.test(word) || BLOCKED.has(word)) continue
+    if (!ok || !common.has(word) || plural || proper.has(word)) continue
+    if (ROMAN.test(word) || BLOCKED.has(word)) continue
     // A word that could already be guessed can still be promoted to an answer.
-    const answer = !answers.has(upper) && common.has(word) && spelled.has(word)
+    const answer = !answers.has(upper) && spelled.has(word)
     if (answer || !guesses.has(upper)) found.push({ word: upper, answer: answer ? 1 : 0 })
   }
   if (found.length > 1000) throw Error('Suspiciously many new words: ' + found.length)
