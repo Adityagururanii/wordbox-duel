@@ -42,7 +42,7 @@ Tests cover two-client synchronization, hidden answers, scoring, dictionary vali
 | Path | Purpose |
 | --- | --- |
 | `public/index.html` | Responsive interface, keyboard, timer, invitations and live polling |
-| `api/play.mjs` | Vercel function that forwards game requests to the match server |
+| `api/play.mjs` | Vercel function that checks guesses against the word list and forwards requests to the match server |
 | `vercel.json` | Static output and the rewrite from /play to the function |
 | `server.mjs` | Authoritative turn handling, validation, scoring, room state and answer selection |
 | `build.mjs` | Bundles the HTML and dictionaries into a single Worker module |
