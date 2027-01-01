@@ -229,7 +229,7 @@ export default {
       return Response.json(await play(env.DB, await req.json()))
     } catch (e) {
       return Response.json({
-        error: e.message.includes('D1') ? 'Room unavailable. Check your code.' : e.message,
+        error: /D1|no such table/.test(e.message) ? 'Room unavailable. Check your code.' : e.message,
       })
     }
   },

@@ -8,7 +8,7 @@ Find four hidden five-letter words together while competing for the highest scor
 
 1. Choose a guest identity or enter a display name. Create a room and share the invite link or eight-character code.
 2. Have a friend join from another device or browser profile. The host goes first.
-3. Pick any open box, type five letters and press Enter. Each box has six attempts shared between both players.
+3. Pick any open box, type five letters and press Enter. Each box has six attempts shared between both players. Yellow tiles and keys also carry a dot, so they do not rely on colour.
 4. A complete dictionary word submits automatically when the 20-second timer expires. Empty, partial and invalid entries pass the turn without filling a row. If you submit an invalid word early, you can correct it until the deadline.
 5. A solved box closes immediately. After six misses the answer appears above the box. When all four boxes close, the game displays the answers and final scores.
 
@@ -66,15 +66,17 @@ A browser keeps its player key in local storage. Names are display labels, not v
 
 ## Dictionaries
 
-The game accepts 12,653 five-letter guesses and selects answers from a filtered set of 5,068 words. The server reserves four words per room across all games, including rooms that nobody joins. One rotation covers 1,267 rooms. A new shuffle keeps the most recent quarter out of the first quarter of the next rotation.
+The game accepts 12,717 five-letter guesses and selects answers from a filtered set of 3,052 words. The server reserves four words per room across all games, including rooms that nobody joins. One rotation covers 763 rooms. A new shuffle keeps the most recent quarter out of the first quarter of the next rotation.
 
-The lists use [an-array-of-english-words](https://www.npmjs.com/package/an-array-of-english-words), filtered for answers with [dictionary-en](https://www.npmjs.com/package/dictionary-en) and [nspell](https://www.npmjs.com/package/nspell). See [MIT.txt](dictionary/MIT.txt) and [SCOWL.txt](dictionary/SCOWL.txt) for third-party notices.
+The lists use [an-array-of-english-words](https://www.npmjs.com/package/an-array-of-english-words), filtered for answers with [dictionary-en](https://www.npmjs.com/package/dictionary-en) [nspell](https://www.npmjs.com/package/nspell) and the headwords in [Wordset](https://github.com/wordset/wordset-dictionary) (CC BY-SA 4.0). Guesses also include words from [dwyl/english-words](https://github.com/dwyl/english-words) (public domain) that Wordset defines. The interface embeds the Fredoka font ([licence](licenses/Fredoka-OFL.txt)). See [MIT.txt](dictionary/MIT.txt), [SCOWL.txt](dictionary/SCOWL.txt) and [WORDSET.txt](dictionary/WORDSET.txt) for third-party notices.
 
 To regenerate the lists from the repository root, run the following commands.
 
 ```sh
 npm install --no-save --package-lock=false an-array-of-english-words@2.0.0 dictionary-en@4.0.0 nspell@2.1.5
-node dictionary/generate.mjs
+git clone --depth 1 https://github.com/wordset/wordset-dictionary ../wordset-dictionary
+git clone --depth 1 https://github.com/dwyl/english-words ../english-words
+node dictionary/generate.mjs ../wordset-dictionary ../english-words
 npm test
 ```
 

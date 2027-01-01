@@ -11,6 +11,15 @@ let db = new DatabaseSync(':memory:'),
       }
     },
   }
+// A code entered before any room exists must not leak a database error.
+const early = await worker.fetch(
+  new Request('https://example.org/', {
+    method: 'POST',
+    body: JSON.stringify({ key: '1'.repeat(32), action: 'join', id: 'ABCDEF12' }),
+  }),
+  { DB },
+)
+assert.equal((await early.json()).error, 'Room unavailable. Check your code.')
 let id,
   send = (p, action, extra = {}) =>
     worker
@@ -120,7 +129,7 @@ import fs from 'node:fs'
 const code = fs.readFileSync('public/index.html', 'utf8').split('<script>')[1].split('</script>')[0]
 function client(player) {
   let elements = {},
-    el = (name) => (elements[name] ??= { style: { setProperty() {} }, disabled: false })
+    el = (name) => (elements[name] ??= { style: { setProperty() {} }, disabled: false, setAttribute() {} })
   let ctx = vm.createContext({
     location: { hash: '' },
     localStorage: { wordPlayer: String(player).repeat(32) },
@@ -160,6 +169,18 @@ assert.equal(y.run('mine()'), true)
 const boardState = 'JSON.stringify(boards.map(b=>b.tiles.map(t=>[t.textContent,t.className])))'
 assert.equal(x.run(boardState), y.run(boardState))
 console.log('Two client scripts synced')
+// An unknown word turns red only on Enter, and uses no try.
+const red = "boards[0].tiles.some(t=>t.className.includes('bad'))"
+y.run("for(let l of 'XZQZX')type(l)")
+await settle(y)
+assert.equal(y.run(red), false)
+y.run("type('+')")
+await settle(y)
+assert.equal(y.run(red), true)
+assert.equal(y.run('s.boxes[0].rows.length'), 1)
+y.run("type('-')")
+await settle(y)
+assert.equal(y.run(red), false)
 a = await send(1, 'create', { name: 'Aditya' })
 id = a.id
 b = await send(2, 'join')
@@ -207,7 +228,8 @@ for (let cycle = 0; cycle < 2; cycle++) {
   }
   assert.deepEqual(new Set(seen), new Set(dictionary))
   assert.equal(seen.length, dictionary.length)
-  assert(!seen.slice(0, 1200).some((w) => last.includes(w)))
-  last = seen.slice(-1200)
+  const quarter = Math.floor(dictionary.length / 16) * 4
+  assert(!seen.slice(0, quarter).some((w) => last.includes(w)))
+  last = seen.slice(-quarter)
   console.log('Cycle', cycle + 1, seen.length, 'distinct words')
 }
