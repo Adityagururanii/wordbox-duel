@@ -1346,6 +1346,41 @@
       min-height: 40px;
       padding: 0 12px;
     }
+    article .modes {
+      margin-top: 14px;
+    }
+    #start {
+      width: 100%;
+      background: var(--a);
+    }
+    body.solo .score,
+    body.solo footer,
+    body.solo .board:nth-child(n + 2) {
+      display: none;
+    }
+    body.solo {
+      --cell: clamp(28px, calc((100svh - 370px) / 6), 54px);
+      --gap: 5px;
+      --pad: 10px;
+    }
+    body.solo #boards {
+      grid-template-columns: minmax(0, 320px);
+      justify-content: center;
+    }
+    body.solo .grid {
+      max-width: calc(5 * var(--cell) + 4 * var(--gap) + 2 * var(--pad));
+    }
+    body.solo #answers {
+      grid-template-columns: minmax(0, 180px);
+      justify-content: center;
+    }
+    @media (max-height: 600px) and (min-width: 601px) {
+      body.solo {
+        --cell: clamp(18px, calc((100svh - 250px) / 6), 34px);
+        --gap: 2px;
+        --pad: 4px;
+      }
+    }
     @media (prefers-reduced-motion: reduce) {
       * {
         animation: none !important;
@@ -1396,7 +1431,7 @@
       <section id="results" aria-label="Match results">
         <ol id="answers"></ol>
         <div class="actions">
-          <button id="again" class="go">New room</button><button id="share">Copy result</button>
+          <button id="again" class="go">Play again</button><button id="share">Copy result</button>
         </div>
       </section>
     </main>
@@ -1411,6 +1446,15 @@
       <div id="play">
       <section id="lobby">
         <h2>Wordbox Duel</h2>
+        <div class="identity modes" role="group" aria-label="Game mode">
+          <button data-mode="single" aria-pressed="false">Single</button
+          ><button data-mode="multi" aria-pressed="true">Multiplayer</button>
+        </div>
+        <div id="single" hidden>
+          <p>1 word · 6 guesses · no timer</p>
+          <button id="start">Start game</button>
+        </div>
+        <div id="multi">
         <p>4 words · 6 shared tries per box · 30s turns</p>
         <button id="create">Create online room</button><small>or join a friend</small>
         <form>
@@ -1426,6 +1470,7 @@
           />
           <button>Join room</button>
         </form>
+        </div>
       </section>
       <section id="invite" hidden>
         <h2>Waiting for a rival</h2>
@@ -1547,10 +1592,16 @@
         wasMine = false
       $('#code').value = id
       const mine = () => s && !s.waiting && !s.done && s.turn === s.p
+      const pageClass = () => (s.solo ? 'solo ' : '') + (s.done ? 'done' : '')
       const available = (b) => b.win === null && b.rows.length < 6
       const score = (p) => s.points[p]
-      const result = () =>
-        score(0) === score(1) ? "It's a draw!" : s.names[score(0) > score(1) ? 0 : 1] + ' wins!'
+      const result = () => {
+        if (s.solo) {
+          const b = s.boxes[0]
+          return b.win === null ? 'The word was ' + b.answer : 'Solved in ' + b.rows.length + '!'
+        }
+        return score(0) === score(1) ? "It's a draw!" : s.names[score(0) > score(1) ? 0 : 1] + ' wins!'
+      }
       function modal(title, body, confirm = '', dismiss = 'Close') {
         let d = $('dialog')
         d.innerHTML =
@@ -1576,7 +1627,9 @@
           ? leave()
           : modal(
               'Leave this match?',
-              '<p>You’ll return to the lobby. Your friend can keep playing.</p>',
+              s?.solo
+                ? '<p>You’ll lose your progress on this word.</p>'
+                : '<p>You’ll return to the lobby. Your friend can keep playing.</p>',
               'Leave match',
               'Stay',
             )
@@ -1592,6 +1645,7 @@
               'Each turn lasts 30 seconds and each guess ends it. A valid word submits itself at zero; anything else passes without using a try.',
               'Your rival sees you type and erase. After six misses the answer appears above the box.',
               'Highest score wins. The clock keeps running while this is open.',
+              'Single mode is one box with six guesses and no timer.',
             ]
               .map((t) => '<li>' + t + '</li>')
               .join('') +
@@ -1611,9 +1665,9 @@
         $('[data-tab="' + name + '"]').onclick = () => showTab(name)
       const record = () => {
         try {
-          return { games: 0, wins: 0, draws: 0, losses: 0, best: 0, ...JSON.parse(store.stats) }
+          return { games: 0, wins: 0, draws: 0, losses: 0, best: 0, solo: 0, solved: 0, ...JSON.parse(store.stats) }
         } catch {
-          return { games: 0, wins: 0, draws: 0, losses: 0, best: 0 }
+          return { games: 0, wins: 0, draws: 0, losses: 0, best: 0, solo: 0, solved: 0 }
         }
       }
       function count() {
@@ -1636,6 +1690,8 @@
           ['Draws', t.draws],
           ['Losses', t.losses],
           ['Best score', t.best],
+          ['Single games', t.solo],
+          ['Single solved', t.solved],
         ]
           .map(([label, value]) => '<div><dt>' + label + '</dt><dd>' + value + '</dd></div>')
           .join('')
@@ -1672,11 +1728,31 @@
           if (e.name !== 'AbortError') copy($('#copy'), location.href, 'Link')
         }
       }
-      $('#again').onclick = leave
+      $('#again').onclick = () => (s.solo ? soloStart() : rematch())
+      async function rematch() {
+        $('#again').disabled = true
+        try {
+          const r = await fetch('/play', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ key, action: 'rematch', id, name: (nickname.value || '').trim() }),
+            signal: AbortSignal.timeout(7000),
+          })
+          const data = await r.json()
+          if (!data.id) throw Error(data.error || 'Could not start a rematch. Try again.')
+          store['room' + data.id] = key
+          location.hash = data.id // the hashchange handler loads the new room
+        } catch (e) {
+          $('.hint').textContent = e.message
+          $('#again').disabled = false
+        }
+      }
       $('#share').onclick = () =>
         copy(
           $('#share'),
-          'Wordbox Duel: ' +
+          s.solo
+            ? 'Wordbox: ' + result() + (s.boxes[0].win === null ? '' : ' The word was ' + s.word + '.')
+            : 'Wordbox Duel: ' +
             s.names[0] +
             ' ' +
             score(0) +
@@ -1688,6 +1764,75 @@
             s.boxes.map((b) => b.answer).join(', '),
           'Result',
         )
+      // Single mode: one box, six guesses, no clock. It runs in the page, so every guess is instant.
+      let answerList = []
+      const LOBBY = () => $('.tabs [data-tab="play"]')
+      function showMode(mode) {
+        const solo = mode === 'single'
+        $('#single').hidden = !solo
+        $('#multi').hidden = solo
+        $('[data-mode="single"]').setAttribute('aria-pressed', String(solo))
+        $('[data-mode="multi"]').setAttribute('aria-pressed', String(!solo))
+        store.mode = mode
+      }
+      $('[data-mode="single"]').onclick = () => showMode('single')
+      $('[data-mode="multi"]').onclick = () => showMode('multi')
+      function grade(word, guess) {
+        const left = [...word],
+          marks = left.map((l, i) => {
+            if (l !== guess[i]) return 1
+            left[i] = null
+            return 3
+          })
+        return marks.map((mark, i) => {
+          const j = left.indexOf(guess[i])
+          if (mark !== 1 || j < 0) return mark
+          left[j] = null
+          return 2
+        })
+      }
+      async function soloStart() {
+        if (!answerList.length) await loadWords()
+        if (!answerList.length) {
+          $('#err').textContent = 'Could not load the words. Check your connection.'
+          return
+        }
+        const word = answerList[crypto.getRandomValues(new Uint32Array(1))[0] % answerList.length]
+        s = {
+          solo: true,
+          word,
+          p: 0,
+          turn: 0,
+          end: Infinity,
+          done: false,
+          waiting: false,
+          names: ['You', ''],
+          points: [0, 0],
+          boxes: [0, 1, 2, 3].map(() => ({ rows: [], win: null })),
+        }
+        sel = 0
+        draft = rejected = ''
+        document.body.className = pageClass()
+        render()
+      }
+      $('#start').onclick = soloStart
+      function soloGuess() {
+        const box = s.boxes[0],
+          marks = grade(s.word, draft)
+        box.rows.push({ guess: draft, c: marks, player: 0 })
+        if (draft === s.word) box.win = 0
+        if (box.win === 0 || box.rows.length === 6) {
+          box.answer = s.word
+          s.done = true
+          const t = record()
+          t.solo++
+          if (box.win === 0) t.solved++
+          store.stats = JSON.stringify(t)
+        }
+        draft = ''
+        document.body.className = pageClass()
+        render()
+      }
       // Friends: only polled while the lobby or the waiting room is on screen.
       let socialSeen = '',
         invited = {}
@@ -1829,7 +1974,8 @@
             old.end === data.end &&
             old.turn === data.turn &&
             old.sel === data.sel &&
-            old.draft === data.draft
+            old.draft === data.draft &&
+            old.next === data.next
           )
             return
           if (!old || old.end !== data.end || offline)
@@ -1848,7 +1994,7 @@
             $('#room').textContent = id
             return
           }
-          document.body.className = s.done ? 'done' : ''
+          document.body.className = pageClass()
           if (!old || old.end !== s.end || old.turn !== s.turn || !mine()) {
             draft = s.draft || ''
             sel = s.sel
@@ -1954,10 +2100,11 @@
         })
         // Red only after Enter has been refused, never while still typing.
         const invalid = mine() && draft.length === 5 && draft === rejected
-        const title = mine() ? 'Your turn • Wordbox' : 'Wordbox • Two-player duel'
+        const title = mine() && !s.solo ? 'Your turn • Wordbox' : 'Wordbox • Two-player duel'
         if (document.title !== title) document.title = title
-        if (mine() && !wasMine && typeof navigator !== 'undefined') navigator.vibrate?.(40)
+        if (mine() && !s.solo && !wasMine && typeof navigator !== 'undefined') navigator.vibrate?.(40)
         wasMine = mine()
+        paint($('#again'), s.next ? 'Join rematch' : 'Play again')
         style($('.hint'), invalid ? 'hint invalid' : 'hint')
         paint(
           $('.hint'),
@@ -1965,6 +2112,10 @@
             ? result()
             : invalid
               ? 'Word not in dictionary. Try another.'
+              : s.solo
+                ? draft.length === 5
+                  ? 'Press Enter to guess'
+                  : 6 - s.boxes[0].rows.length + ' guesses left'
               : mine() && draft.length === 5
                 ? 'Press Enter or wait for auto-submit'
                 : mine()
@@ -2033,6 +2184,7 @@
         }
         if (s.done)
           $('#answers').innerHTML = s.boxes
+            .slice(0, s.solo ? 1 : 4)
             .map(
               (b, i) =>
                 '<li><small class=n>Box ' +
@@ -2040,7 +2192,7 @@
                 '</small><strong>' +
                 (b.answer || '—') +
                 '</strong><small>' +
-                (b.win === null ? 'Missed' : b.win === s.p ? 'Yours' : 'Rival’s') +
+                (b.win === null ? 'Missed' : s.solo ? 'Solved' : b.win === s.p ? 'Yours' : 'Rival’s') +
                 '</small></li>',
             )
             .join('')
@@ -2070,7 +2222,8 @@
           if (draft.length === 5 && dictionary && !dictionary.has(draft)) {
             rejected = draft
             render()
-          } else if (draft.length === 5) request('guess')
+          } else if (draft.length === 5 && s.solo) soloGuess()
+          else if (draft.length === 5) request('guess')
           else $('.hint').textContent = 'Enter all five letters first'
           return
         }
@@ -2098,8 +2251,9 @@
             headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify({ key, action: 'words' }),
           })
-          const { words } = await r.json()
+          const { words, answers } = await r.json()
           if (words) dictionary = new Set(words.match(/.{5}/g))
+          if (answers) answerList = answers.match(/.{5}/g)
         } catch {
           setTimeout(loadWords, 5000) // until then the server does the checking
         }
@@ -2124,7 +2278,7 @@
         type(k)
       }
       function tick() {
-        if (!s || s.waiting) return
+        if (!s || s.waiting || s.solo) return
         let t = Math.max(0, (s.end - Date.now() - offset) / 1000)
         if (!t && !s.done && !busy && !offline && !dead && Date.now() > nextExpiryCheck) {
           nextExpiryCheck = Date.now() + 400
@@ -2137,8 +2291,10 @@
       let nextExpiryCheck = 0
       setInterval(tick, 100)
       function sync() {
-        if (s && !s.done && !busy && !dead) request('poll')
-        setTimeout(sync, s && !s.waiting && !mine() && !document.hidden ? 350 : 1500)
+        // A finished match is still checked, to learn that the rival wants another.
+        const waitingForRematch = s?.done && !s.next && !document.hidden
+        if (s && !s.solo && (!s.done || waitingForRematch) && !busy && !dead) request('poll')
+        setTimeout(sync, s && !s.waiting && !s.done && !mine() && !document.hidden ? 350 : 1500)
       }
       sync()
       if (id && store.accept === id) {
@@ -2146,6 +2302,7 @@
         request('join')
       } else if (id && store['room' + id] === key) request('poll')
       watchFriends()
+      if (store.mode === 'single') showMode('single')
       loadWords()
     </script>
   </body>

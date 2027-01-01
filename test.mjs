@@ -143,6 +143,7 @@ function client(player) {
     setTimeout() {},
     Date,
     AbortSignal,
+    crypto,
     fetch: (_, opts) => worker.fetch(new Request('https://example.org/play', opts), { DB }),
   })
   vm.runInContext(code, ctx)
@@ -169,6 +170,21 @@ assert.equal(y.run('mine()'), true)
 const boardState = 'JSON.stringify(boards.map(b=>b.tiles.map(t=>[t.textContent,t.className])))'
 assert.equal(x.run(boardState), y.run(boardState))
 console.log('Two client scripts synced')
+// Single mode: one box, six guesses, no clock, and play again gives a fresh board.
+const z = client(9)
+await z.run('loadWords()')
+await z.run('soloStart()')
+assert.equal(z.run('s.end'), Infinity)
+const word = z.run('s.word')
+const other = word === 'HOUSE' ? 'PLANT' : 'HOUSE'
+for (let i = 0; i < 6; i++) z.run("for(let l of '" + other + "')type(l);type('+')")
+assert.equal(z.run('s.done && s.boxes[0].rows.length === 6 && s.boxes[0].win === null'), true)
+await z.run('soloStart()')
+assert.equal(z.run('s.done || s.boxes[0].rows.length'), 0)
+z.run("for(let l of s.word)type(l);type('+')")
+assert.equal(z.run('s.boxes[0].win'), 0)
+assert.equal(z.run('record().solved'), 1)
+assert.equal(z.run("grade('APPLE','PAPER').join('')"), '22321')
 // With the word list loaded, an unknown word turns red at once, without a request.
 await y.run('loadWords()')
 assert(y.run("dictionary.has('HOUSE') && !dictionary.has('XZQZX')"))
@@ -306,3 +322,21 @@ await send(2, 'join')
 assert.deepEqual((await send(2, 'friends', { name: 'Ben' })).invites, [])
 assert.deepEqual((await send(1, 'unfriend', { friend: two.me, name: 'Asha' })).friends, [])
 console.log('Friends passed')
+
+// Play again: both players end up in the same new room.
+const rm = (p, extra) => send(p, 'rematch', extra)
+a = await send(1, 'create')
+id = a.id
+b = await send(2, 'join')
+assert((await rm(1, {})).error, 'no rematch before the match ends')
+const row = () => JSON.parse(db.prepare('select data from wordrooms where id=?').get(a.id).data)
+const ended = { ...row(), done: true, end: 0 }
+db.prepare('update wordrooms set data=? where id=?').run(JSON.stringify(ended), a.id)
+const first = await rm(2)
+assert.match(first.id, /^[A-F0-9]{8}$/)
+assert.equal((await send(1, 'poll')).next, first.id)
+const second = await rm(1)
+assert.equal(second.id, first.id)
+id = first.id
+assert.equal((await send(2, 'poll')).waiting, false)
+console.log('Single mode and rematch passed')

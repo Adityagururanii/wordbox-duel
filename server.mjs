@@ -206,7 +206,29 @@ async function play(db, body) {
   // The page checks words itself, so an unknown one turns red without waiting for a round trip.
   if (action === 'words') {
     const row = await extra(db, "SELECT group_concat(word,'') AS list FROM words")
-    return { words: [...valid].join('') + (row?.list ?? '') }
+    return { words: [...valid].join('') + (row?.list ?? ''), answers: (await answers(db)).join('') }
+  }
+  // Play again: the first to ask opens a new room, the second is seated in that same one.
+  if (action === 'rematch') {
+    for (let retry = 0; retry < 4; retry++) {
+      const row = await db.prepare('SELECT * FROM wordrooms WHERE id=? AND expires>?').bind(String(id), Date.now()).first()
+      const old = row && JSON.parse(row.data)
+      const seat = old ? old.players.indexOf(key) : -1
+      if (seat < 0 || !old.done) throw Error('Finish a match first')
+      const who = display || old.names?.[seat]
+      if (old.next) {
+        const joined = await play(db, { action: 'join', id: old.next, key, name: who })
+        return { id: joined.id }
+      }
+      const opened = await play(db, { action: 'create', key, name: who })
+      old.next = opened.id
+      const saved = await db
+        .prepare('UPDATE wordrooms SET data=?,rev=rev+1 WHERE id=? AND rev=?')
+        .bind(JSON.stringify(old), String(id), row.rev)
+        .run()
+      if (saved.meta.changes) return { id: opened.id }
+    }
+    throw Error('Please retry')
   }
   let now = Date.now()
   if (action === 'create') {
@@ -323,6 +345,7 @@ async function play(db, body) {
       turn: s.turn,
       end: s.end,
       done: s.done,
+      next: s.next,
       sel: s.sel,
       boxes: s.boxes.map((b) => ({
         win: b.win,
