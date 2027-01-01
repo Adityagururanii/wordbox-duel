@@ -1227,25 +1227,66 @@
         transform: translateY(8px);
       }
     }
-    #social {
-      margin-top: 22px;
-      padding-top: 16px;
-      border-top: 2px solid #eeeef6;
+    article .tabs {
+      margin: 16px 0 18px;
     }
-    #social h3 {
-      margin: 0 0 8px;
-      font-size: 20px;
+    article .tabs button {
+      min-height: 44px;
     }
-    article #social .mine {
+    #badge:not(:empty) {
+      display: inline-block;
+      min-width: 20px;
+      margin-left: 6px;
+      border-radius: 10px;
+      background: #ffda64;
+      font-size: 12px;
+      line-height: 20px;
+    }
+    article[data-view='social'] .versus,
+    article[data-view='profile'] .versus {
+      display: none;
+    }
+    article[data-view='social'] .tabs,
+    article[data-view='profile'] .tabs {
+      margin-top: 0;
+    }
+    article .mine button {
+      color: var(--ink);
+    }
+    article h2 {
+      margin-top: 8px;
+    }
+    #profile label {
+      display: block;
+      text-align: left;
+      font-size: 14px;
+      margin: 14px 0 6px;
+    }
+    #stats {
+      margin: 0 0 14px;
+      text-align: left;
+    }
+    #stats div {
+      display: flex;
+      justify-content: space-between;
+      padding: 9px 0;
+      border-bottom: 2px solid #eeeef6;
+    }
+    #stats dd {
+      margin: 0;
+      font-variant-numeric: tabular-nums;
+    }
+    article .mine {
       margin: 0 0 12px;
     }
-    #mycode {
+    .mine strong {
       color: var(--ink);
       letter-spacing: 2px;
       margin-inline: 4px 8px;
       user-select: all;
     }
-    article #social button {
+    article #social button,
+    article .mine button {
       padding: 0 14px;
       min-height: 44px;
       font-size: 14px;
@@ -1359,21 +1400,15 @@
     <article>
       <div class="versus"></div>
       <section id="incoming" aria-live="polite"></section>
+      <div class="identity tabs" role="group" aria-label="Home sections">
+        <button data-tab="play" aria-pressed="true">Play</button
+        ><button data-tab="social" aria-pressed="false">Friends<span id="badge"></span></button
+        ><button data-tab="profile" aria-pressed="false">Profile</button>
+      </div>
+      <div id="play">
       <section id="lobby">
         <h2>Wordbox Duel</h2>
         <p>4 words · 6 shared tries per box · 30s turns</p>
-        <div class="identity">
-          <button id="guest" aria-pressed="true">Play as guest</button
-          ><button id="named" aria-pressed="false">Use my name</button>
-        </div>
-        <input
-          id="nickname"
-          aria-label="Display name"
-          placeholder="Enter your name"
-          maxlength="14"
-          hidden
-          autocomplete="nickname"
-        />
         <button id="create">Create online room</button><small>or join a friend</small>
         <form>
           <input
@@ -1398,8 +1433,9 @@
         <button id="copy">Copy invite link</button><br /><button id="leave">Leave room</button>
       </section>
       <div id="err" role="status"></div>
-      <section id="social" aria-labelledby="friends-title">
-        <h3 id="friends-title">Friends</h3>
+      </div>
+      <section id="social" aria-labelledby="friends-title" hidden>
+        <h2 id="friends-title">Friends</h2>
         <p class="mine">Your code <strong id="mycode">…</strong> <button id="copycode">Copy</button></p>
         <form id="add">
           <input
@@ -1416,6 +1452,14 @@
         </form>
         <div id="friendnote" role="status"></div>
         <ul id="friends"></ul>
+      </section>
+      <section id="profile" aria-labelledby="profile-title" hidden>
+        <h2 id="profile-title">Profile</h2>
+        <label for="nickname">Display name</label>
+        <input id="nickname" placeholder="Guest" maxlength="14" autocomplete="nickname" />
+        <p class="mine">Your code <strong id="mycode2">…</strong> <button id="copycode2">Copy</button></p>
+        <dl id="stats"></dl>
+        <p class="note">Your name, code and record are kept in this browser.</p>
       </section>
     </article>
     <dialog></dialog>
@@ -1548,15 +1592,48 @@
             '</ul>',
         )
       const nickname = $('#nickname')
-      function identity(named) {
-        nickname.hidden = !named
-        $('#named').setAttribute('aria-pressed', String(named))
-        $('#guest').setAttribute('aria-pressed', String(!named))
-        $('#err').textContent = ''
-        if (named) nickname.focus()
+      // Home sections. The room hash is in use, so the tab is not kept in the address.
+      function showTab(tab) {
+        $('article').setAttribute('data-view', tab)
+        for (const name of ['play', 'social', 'profile']) {
+          $('#' + name).hidden = name !== tab
+          $('[data-tab="' + name + '"]').setAttribute('aria-pressed', String(name === tab))
+        }
+        if (tab === 'profile') paintStats()
       }
-      $('#guest').onclick = () => identity(false)
-      $('#named').onclick = () => identity(true)
+      for (const name of ['play', 'social', 'profile'])
+        $('[data-tab="' + name + '"]').onclick = () => showTab(name)
+      const record = () => {
+        try {
+          return { games: 0, wins: 0, draws: 0, losses: 0, best: 0, ...JSON.parse(store.stats) }
+        } catch {
+          return { games: 0, wins: 0, draws: 0, losses: 0, best: 0 }
+        }
+      }
+      function count() {
+        // Once per room: a reload of a finished match must not count again.
+        if (store.counted?.split(',').includes(id)) return
+        const t = record(),
+          mineScore = score(s.p),
+          theirs = score(1 - s.p)
+        t.games++
+        t[mineScore > theirs ? 'wins' : mineScore < theirs ? 'losses' : 'draws']++
+        t.best = Math.max(t.best, mineScore)
+        store.stats = JSON.stringify(t)
+        store.counted = [...(store.counted?.split(',') ?? []), id].slice(-50).join(',')
+      }
+      function paintStats() {
+        const t = record()
+        $('#stats').innerHTML = [
+          ['Matches played', t.games],
+          ['Wins', t.wins],
+          ['Draws', t.draws],
+          ['Losses', t.losses],
+          ['Best score', t.best],
+        ]
+          .map(([label, value]) => '<div><dt>' + label + '</dt><dd>' + value + '</dd></div>')
+          .join('')
+      }
       $('#create').onclick = () => request('create')
       $('form').onsubmit = (e) => {
         e.preventDefault()
@@ -1608,7 +1685,7 @@
       // Friends: only polled while the lobby or the waiting room is on screen.
       let socialSeen = '',
         invited = {}
-      const nameNow = () => (nickname.hidden ? '' : (nickname.value || '').trim())
+      const nameNow = () => (nickname.value || '').trim()
       async function friendsCall(action = 'friends', extra = {}) {
         try {
           const r = await fetch('/play', {
@@ -1634,6 +1711,8 @@
         if (next === socialSeen) return
         socialSeen = next
         paint($('#mycode'), data.me)
+        paint($('#mycode2'), data.me)
+        paint($('#badge'), data.invites.length || '')
         $('#incoming').innerHTML = data.invites
           .map(
             (i) =>
@@ -1681,16 +1760,14 @@
         }
       }
       $('#copycode').onclick = () => copy($('#copycode'), $('#mycode').textContent, 'Code')
+      $('#copycode2').onclick = () => copy($('#copycode2'), $('#mycode2').textContent, 'Code')
       $('#add').onsubmit = async (e) => {
         e.preventDefault()
         const friend = $('#friendcode').value.replace(/[\s-]/g, '').toUpperCase()
         if (await friendsCall('befriend', { friend })) $('#friendcode').value = ''
       }
       nickname.oninput = () => (store.nickname = nickname.value)
-      if (store.nickname) {
-        nickname.value = store.nickname
-        identity(true)
-      }
+      if (store.nickname) nickname.value = store.nickname
       async function watchFriends() {
         if (!document.hidden && (!s || s.waiting)) await friendsCall()
         setTimeout(watchFriends, 5000)
@@ -1698,16 +1775,7 @@
       // Pasting a different invite link into an open tab switches rooms.
       onhashchange = () => location.reload()
       async function request(action) {
-        let name = nickname.hidden ? '' : (nickname.value || '').trim()
-        if (
-          (action === 'create' || action === 'join') &&
-          nickname.hidden === false &&
-          !/[\p{L}\p{N}]/u.test(name)
-        ) {
-          $('#err').textContent = 'Enter a name or choose Play as guest.'
-          nickname.focus()
-          return
-        }
+        const name = (nickname.value || '').trim()
         if (busy) {
           if (action === 'guess' || action === 'select' || action === 'draft')
             queued = { action, end: s.end }
@@ -1754,6 +1822,7 @@
             offset = data.now - Math.round((sent + Date.now()) / 2)
           s = data
           offline = false
+          if (s.done) count()
           if (!old) {
             id = s.id
             history.replaceState(null, '', '#' + id)
