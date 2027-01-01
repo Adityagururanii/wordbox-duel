@@ -53,8 +53,8 @@ assert.equal(
 )
 const before = b
 await send(1, 'draft', { turn: b.end, index: 0, guess: 'TEST' })
-let now = b.end - 20000
-Date.now = () => now + 21000
+let now = b.end - 30000
+Date.now = () => now + 31000
 a = await send(1, 'poll')
 assert.deepEqual(a.boxes, before.boxes)
 assert.deepEqual(a.points, before.points)
@@ -188,9 +188,9 @@ a = await send(1, 'create', { name: 'Aditya' })
 id = a.id
 b = await send(2, 'join')
 assert.deepEqual(b.names, ['Aditya', 'Guest 2'])
-assert.equal(b.end - b.now, 20000)
+assert.equal(b.end - b.now, 30000)
 a = await send(1, 'guess', { index: 2, turn: b.end, guess: 'TABLE' })
-assert.equal(a.end - a.now, 20000)
+assert.equal(a.end - a.now, 30000)
 assert(!x.el('#keys').innerHTML.includes('disabled'))
 console.log('Names, guest mode, keyboard and timer passed')
 a = await send(1, 'create')

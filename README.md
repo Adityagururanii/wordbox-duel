@@ -9,7 +9,7 @@ Find four hidden five-letter words together while competing for the highest scor
 1. Choose a guest identity or enter a display name. Create a room and share the invite link or eight-character code.
 2. Have a friend join from another device or browser profile. The host goes first.
 3. Pick any open box, type five letters and press Enter. Each box has six attempts shared between both players. Yellow tiles and keys also carry a dot, so they do not rely on colour.
-4. A complete dictionary word submits automatically when the 20-second timer expires. Empty, partial and invalid entries pass the turn without filling a row. If you submit an invalid word early, you can correct it until the deadline.
+4. A complete dictionary word submits automatically when the 30-second timer expires. Empty, partial and invalid entries pass the turn without filling a row. If you submit an invalid word early, you can correct it until the deadline.
 5. A solved box closes immediately. After six misses the answer appears above the box. When all four boxes close, the game displays the answers and final scores.
 
 | Feedback | Meaning | Points |

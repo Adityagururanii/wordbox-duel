@@ -1,3 +1,4 @@
+const TURN = 30000
 function shuffle(list, start = 0) {
   for (let i = list.length - 1; i > start; i--) {
     const j = start + Math.floor(Math.random() * (i - start + 1))
@@ -94,7 +95,7 @@ function advance(s, now) {
   for (let i of [1 - s.turn, s.turn])
     if (s.boxes.some((b) => open(b, i))) {
       s.turn = i
-      s.end = now + 20000
+      s.end = now + TURN
       if (!open(s.boxes[s.sel], i)) s.sel = s.boxes.findIndex((b) => open(b, i))
       return
     }
@@ -246,7 +247,7 @@ async function play(db, body) {
       s.names.push(display || 'Guest 2')
       s.players.push(key)
       p = 1
-      s.end = now + 20000
+      s.end = now + TURN
       dirty = true
     }
     // Reclaim old timeout placeholders without disturbing submitted rows.
@@ -264,8 +265,8 @@ async function play(db, body) {
     }
     if (s.end && s.end <= now) {
       // Skip whole pairs of idle turns in constant time.
-      const missed = 1 + Math.floor((now - s.end) / 20000)
-      s.end += 20000 * (missed - 1)
+      const missed = 1 + Math.floor((now - s.end) / TURN)
+      s.end += TURN * (missed - 1)
       if (missed % 2 === 0) s.turn = 1 - s.turn
       advance(s, s.end)
       dirty = true

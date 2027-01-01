@@ -4,7 +4,7 @@
     name="viewport"
     content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content"
   /><title>Wordbox • Two-player duel</title>
-  <meta name="description" content="A two-player word duel: four hidden five-letter words, shared boards, 20-second turns." />
+  <meta name="description" content="A two-player word duel: four hidden five-letter words, shared boards, 30-second turns." />
   <meta name="theme-color" content="#f7f7fc" />
   <link
     rel="icon"
@@ -1338,7 +1338,7 @@
           <svg viewBox="0 0 24 24" aria-hidden="true">
             <circle cx="12" cy="14" r="8" />
             <path d="M10 2h4m-2 0v4m7 2 2-2m-9 4v4l3 1" /></svg
-          ><span id="time">0:20</span><progress max="20" value="20" aria-label="Seconds left in this turn"></progress>
+          ><span id="time">0:30</span><progress max="30" value="30" aria-label="Seconds left in this turn"></progress>
         </div>
         <div class="who"></div>
       </div>
@@ -1361,7 +1361,7 @@
       <section id="incoming" aria-live="polite"></section>
       <section id="lobby">
         <h2>Wordbox Duel</h2>
-        <p>4 words · 6 shared tries per box · 20s turns</p>
+        <p>4 words · 6 shared tries per box · 30s turns</p>
         <div class="identity">
           <button id="guest" aria-pressed="true">Play as guest</button
           ><button id="named" aria-pressed="false">Use my name</button>
@@ -1539,7 +1539,7 @@
               'Pick any open box, type five letters and press Enter. Both players share six tries per box.',
               'Green is the right spot. Yellow (with a dot) is elsewhere in the word. Grey is absent or an extra copy. Grey keys stay usable.',
               'Green earns 10, yellow 5. A solved word earns 100 total and locks the box.',
-              'Each turn lasts 20 seconds and each guess ends it. A valid word submits itself at zero; anything else passes without using a try.',
+              'Each turn lasts 30 seconds and each guess ends it. A valid word submits itself at zero; anything else passes without using a try.',
               'Your rival sees you type and erase. After six misses the answer appears above the box.',
               'Highest score wins. The clock keeps running while this is open.',
             ]
