@@ -1227,6 +1227,81 @@
         transform: translateY(8px);
       }
     }
+    #social {
+      margin-top: 22px;
+      padding-top: 16px;
+      border-top: 2px solid #eeeef6;
+    }
+    #social h3 {
+      margin: 0 0 8px;
+      font-size: 20px;
+    }
+    article #social .mine {
+      margin: 0 0 12px;
+    }
+    #mycode {
+      color: var(--ink);
+      letter-spacing: 2px;
+      margin-inline: 4px 8px;
+      user-select: all;
+    }
+    article #social button {
+      padding: 0 14px;
+      min-height: 44px;
+      font-size: 14px;
+    }
+    #friendcode {
+      flex: 1;
+      min-width: 0;
+      width: auto;
+    }
+    #friendnote {
+      color: #b43e28;
+      font-size: 14px;
+      margin-top: 8px;
+    }
+    #friends {
+      list-style: none;
+      margin: 8px 0 0;
+      padding: 0;
+      text-align: left;
+    }
+    #friends li,
+    #incoming div {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      padding: 7px 0;
+    }
+    #friends span,
+    #incoming span {
+      flex: 1;
+      min-width: 0;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    #friends small {
+      display: block;
+      margin: 0;
+    }
+    #friends .on {
+      color: #17704a;
+    }
+    article #friends button.remove {
+      background: white;
+    }
+    #incoming div {
+      background: #ffe9a8;
+      border: 2px solid;
+      border-radius: 12px;
+      padding: 8px 10px;
+      margin-bottom: 12px;
+      text-align: left;
+    }
+    #incoming button {
+      min-height: 40px;
+      padding: 0 12px;
+    }
     @media (prefers-reduced-motion: reduce) {
       * {
         animation: none !important;
@@ -1283,6 +1358,7 @@
     </main>
     <article>
       <div class="versus"></div>
+      <section id="incoming" aria-live="polite"></section>
       <section id="lobby">
         <h2>Wordbox Duel</h2>
         <p>4 words · 6 shared tries per box · 20s turns</p>
@@ -1322,6 +1398,25 @@
         <button id="copy">Copy invite link</button><br /><button id="leave">Leave room</button>
       </section>
       <div id="err" role="status"></div>
+      <section id="social" aria-labelledby="friends-title">
+        <h3 id="friends-title">Friends</h3>
+        <p class="mine">Your code <strong id="mycode">…</strong> <button id="copycode">Copy</button></p>
+        <form id="add">
+          <input
+            id="friendcode"
+            aria-label="Friend's code"
+            placeholder="Friend's code"
+            autocapitalize="characters"
+            autocomplete="off"
+            spellcheck="false"
+            enterkeyhint="done"
+            required
+          />
+          <button>Add friend</button>
+        </form>
+        <div id="friendnote" role="status"></div>
+        <ul id="friends"></ul>
+      </section>
     </article>
     <dialog></dialog>
     <script>
@@ -1510,6 +1605,96 @@
             s.boxes.map((b) => b.answer).join(', '),
           'Result',
         )
+      // Friends: only polled while the lobby or the waiting room is on screen.
+      let socialSeen = '',
+        invited = {}
+      const nameNow = () => (nickname.hidden ? '' : (nickname.value || '').trim())
+      async function friendsCall(action = 'friends', extra = {}) {
+        try {
+          const r = await fetch('/play', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ key, name: nameNow(), action, ...extra }),
+            signal: AbortSignal.timeout(7000),
+          })
+          const data = await r.json()
+          if (data.error || !data.me) {
+            if (action !== 'friends') $('#friendnote').textContent = data.error || 'Try again.'
+            return false
+          }
+          if (action !== 'friends') $('#friendnote').textContent = ''
+          paintFriends(data)
+          return true
+        } catch {
+          return false
+        }
+      }
+      function paintFriends(data) {
+        const next = JSON.stringify([data, invited])
+        if (next === socialSeen) return
+        socialSeen = next
+        paint($('#mycode'), data.me)
+        $('#incoming').innerHTML = data.invites
+          .map(
+            (i) =>
+              '<div><span>' + i.name + ' invited you</span><button class=go data-join="' + i.room +
+              '">Join</button><button data-dismiss="' + i.code + '">Not now</button></div>',
+          )
+          .join('')
+        $('#friends').innerHTML = data.friends.length
+          ? data.friends
+              .sort((a, b) => b.online - a.online || a.name.localeCompare(b.name))
+              .map(
+                (f) =>
+                  '<li><span>' + f.name + '<small class="' + (f.online ? 'on">Online' : '">Offline') +
+                  '</small></span><button class=go data-invite="' + f.code + '">' +
+                  (invited[f.code] ? 'Invite sent' : 'Invite') +
+                  '</button><button class=remove data-remove="' + f.code +
+                  '" aria-label="Remove ' + f.name + '">Remove</button></li>',
+              )
+              .join('')
+          : '<li><span>Share your code with a friend, or add theirs.</span></li>'
+      }
+      async function inviteFriend(friend) {
+        if (!s) await request('create')
+        if (!s?.waiting) return
+        if (await friendsCall('invite', { friend, id })) {
+          invited[friend] = true
+          friendsCall()
+        }
+      }
+      $('#social').onclick = $('#incoming').onclick = (e) => {
+        const d = e.target.closest?.('button')?.dataset
+        if (!d) return
+        if (d.invite) inviteFriend(d.invite)
+        if (d.remove) friendsCall('unfriend', { friend: d.remove })
+        if (d.dismiss) friendsCall('dismiss', { friend: d.dismiss })
+        if (d.join) {
+          // Leaving a waiting room of your own needs a fresh page.
+          if (s) {
+            store.accept = d.join
+            location.hash = d.join
+          } else {
+            id = d.join
+            request('join')
+          }
+        }
+      }
+      $('#copycode').onclick = () => copy($('#copycode'), $('#mycode').textContent, 'Code')
+      $('#add').onsubmit = async (e) => {
+        e.preventDefault()
+        const friend = $('#friendcode').value.replace(/[\s-]/g, '').toUpperCase()
+        if (await friendsCall('befriend', { friend })) $('#friendcode').value = ''
+      }
+      nickname.oninput = () => (store.nickname = nickname.value)
+      if (store.nickname) {
+        nickname.value = store.nickname
+        identity(true)
+      }
+      async function watchFriends() {
+        if (!document.hidden && (!s || s.waiting)) await friendsCall()
+        setTimeout(watchFriends, 5000)
+      }
       // Pasting a different invite link into an open tab switches rooms.
       onhashchange = () => location.reload()
       async function request(action) {
@@ -1849,7 +2034,11 @@
         setTimeout(sync, s && !s.waiting && !mine() && !document.hidden ? 600 : 1500)
       }
       sync()
-      if (id && store['room' + id] === key) request('poll')
+      if (id && store.accept === id) {
+        delete store.accept
+        request('join')
+      } else if (id && store['room' + id] === key) request('poll')
+      watchFriends()
     </script>
   </body>
 </html>

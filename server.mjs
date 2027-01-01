@@ -5,6 +5,26 @@ function shuffle(list, start = 0) {
   }
   return list
 }
+// The word engine adds to the built-in lists; before its first run the table does not exist.
+async function extra(db, sql, ...values) {
+  try {
+    return await db.prepare(sql).bind(...values).first()
+  } catch (e) {
+    if (/no such table/.test(e.message)) return null
+    throw e
+  }
+}
+// A room's own answers always count, even if the engine later drops one.
+const known = async (db, word, s) =>
+  valid.has(word) ||
+  s.boxes.some((b) => b.word === word) ||
+  !!(await extra(db, 'SELECT 1 AS hit FROM words WHERE word=?', word))
+async function answers(db) {
+  const row = await extra(db, "SELECT group_concat(word,'') AS list FROM words WHERE answer=1")
+  return [...new Set(pool.concat(row?.list?.match(/.{5}/g) ?? []))]
+}
+// Four words a room: a leftover would stop the deck ever reaching its end.
+const whole = (list) => list.slice(0, list.length - (list.length % 4)).join('')
 // Reserve four words in a single database write, including across worker instances.
 async function draw(db) {
   await db
@@ -27,21 +47,22 @@ async function draw(db) {
     if (!previous) {
       await db
         .prepare('INSERT OR IGNORE INTO answer_deck VALUES(1,?,0,0)')
-        .bind(shuffle(pool.slice()).join(''))
+        .bind(whole(shuffle(await answers(db))))
         .run()
     } else {
       // Hold back the most recent quarter during the first quarter of the next cycle.
-      const quarter = Math.floor(pool.length / 16) * 4
+      const all = await answers(db)
+      const quarter = Math.floor(all.length / 16) * 4
       const recent = new Set(previous.words.slice(-quarter * 5).match(/.{5}/g))
-      const next = shuffle(pool.filter((w) => !recent.has(w))).concat(
-        pool.filter((w) => recent.has(w)),
+      const next = shuffle(all.filter((w) => !recent.has(w))).concat(
+        all.filter((w) => recent.has(w)),
       )
       shuffle(next, quarter)
       await db
         .prepare(
           'UPDATE answer_deck SET words=?,pos=0,cycle=cycle+1 WHERE id=1 AND cycle=? AND pos=length(words)',
         )
-        .bind(next.join(''), previous.cycle)
+        .bind(whole(next), previous.cycle)
         .run()
     }
   }
@@ -89,7 +110,90 @@ function record(s, index, guess) {
   s.points[p] += guess === b.word ? 100 : c.reduce((sum, v) => sum + (v - 1) * 5, 0)
   if (guess === b.word) b.win = p
 }
-async function play(db, { action, id, key, index, guess, turn, name }) {
+// Friends need no accounts: a public code is derived from the private player key.
+const SOCIAL = ['friends', 'befriend', 'unfriend', 'invite', 'dismiss']
+const ready = new WeakSet()
+async function social(db, { action, key, id, friend }, name) {
+  if (!ready.has(db)) {
+    for (const table of [
+      'players (code TEXT PRIMARY KEY, name TEXT, seen INTEGER)',
+      'friends (code TEXT, friend TEXT, PRIMARY KEY (code, friend))',
+      'invites (target TEXT, sender TEXT, room TEXT, expires INTEGER, PRIMARY KEY (target, sender))',
+      'wordrooms (id TEXT PRIMARY KEY, data TEXT, rev INTEGER, expires INTEGER)',
+    ])
+      await db.prepare('CREATE TABLE IF NOT EXISTS ' + table).run()
+    ready.add(db)
+  }
+  const hash = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(key))
+  const me = Array.from(new Uint8Array(hash, 0, 4), (n) => n.toString(16).padStart(2, '0'))
+    .join('')
+    .toUpperCase()
+  const now = Date.now()
+  const label = name || 'Guest'
+  // Write only when something changed or "online" is going stale, to spare the daily quota.
+  await db
+    .prepare(
+      'INSERT INTO players VALUES (?,?,?) ON CONFLICT(code) DO UPDATE SET name=excluded.name, seen=excluded.seen WHERE name<>excluded.name OR seen<excluded.seen-20000',
+    )
+    .bind(me, label, now)
+    .run()
+  const linked = () =>
+    db.prepare('SELECT 1 AS hit FROM friends WHERE code=? AND friend=?').bind(me, friend).first()
+
+  if (action !== 'friends' && !/^[A-F0-9]{8}$/.test(friend)) throw Error('Enter an 8-character friend code')
+  if (action === 'befriend') {
+    if (friend === me) throw Error('That is your own code')
+    if (!(await db.prepare('SELECT 1 AS hit FROM players WHERE code=?').bind(friend).first()))
+      throw Error('No player has that code')
+    const { n } = await db.prepare('SELECT count(*) AS n FROM friends WHERE code=?').bind(me).first()
+    if (n >= 50) throw Error('Your friend list is full')
+    await db.prepare('INSERT OR IGNORE INTO friends VALUES (?,?),(?,?)').bind(me, friend, friend, me).run()
+  }
+  if (action === 'unfriend') {
+    await db
+      .prepare('DELETE FROM friends WHERE (code=? AND friend=?) OR (code=? AND friend=?)')
+      .bind(me, friend, friend, me)
+      .run()
+    await db
+      .prepare('DELETE FROM invites WHERE (target=? AND sender=?) OR (target=? AND sender=?)')
+      .bind(me, friend, friend, me)
+      .run()
+  }
+  if (action === 'invite') {
+    if (!(await linked())) throw Error('Add them as a friend first')
+    const row = await db.prepare('SELECT data FROM wordrooms WHERE id=? AND expires>?').bind(String(id), now).first()
+    const room = row && JSON.parse(row.data)
+    if (!room || room.players[0] !== key || room.players.length > 1) throw Error('Create a room first')
+    await db.prepare('INSERT OR REPLACE INTO invites VALUES (?,?,?,?)').bind(friend, me, id, now + 600000).run()
+  }
+  if (action === 'dismiss')
+    await db.prepare('DELETE FROM invites WHERE target=? AND sender=?').bind(me, friend).run()
+
+  const friends = await db
+    .prepare(
+      "SELECT json_group_array(json_object('code',p.code,'name',p.name,'seen',p.seen)) AS list FROM friends f JOIN players p ON p.code=f.friend WHERE f.code=?",
+    )
+    .bind(me)
+    .first()
+  // Only rooms still waiting for a second player can be joined.
+  const invites = await db
+    .prepare(
+      "SELECT json_group_array(json_object('code',i.sender,'name',p.name,'room',i.room)) AS list FROM invites i JOIN players p ON p.code=i.sender JOIN wordrooms w ON w.id=i.room WHERE i.target=? AND i.expires>? AND w.expires>? AND json_extract(w.data,'$.players[1]') IS NULL",
+    )
+    .bind(me, now, now)
+    .first()
+  return {
+    me,
+    friends: JSON.parse(friends.list).map(({ code, name, seen }) => ({
+      code,
+      name,
+      online: now - seen < 45000,
+    })),
+    invites: JSON.parse(invites.list),
+  }
+}
+async function play(db, body) {
+  let { action, id, key, index, guess, turn, name } = body
   const display =
     typeof name === 'string'
       ? Array.from(name.replace(/[^\p{L}\p{M}\p{N} ._'-]/gu, '').trim())
@@ -97,6 +201,7 @@ async function play(db, { action, id, key, index, guess, turn, name }) {
           .join('')
       : ''
   if (!/^[a-f0-9]{32}$/.test(key)) throw Error('Invalid player')
+  if (SOCIAL.includes(action)) return social(db, body, display)
   let now = Date.now()
   if (action === 'create') {
     await db
@@ -152,7 +257,8 @@ async function play(db, { action, id, key, index, guess, turn, name }) {
           dirty = true
         }
     if (s.end && s.end <= now) {
-      if (valid.has(s.draft) && open(s.boxes[s.sel], s.turn)) record(s, s.sel, s.draft)
+      if (s.draft.length === 5 && open(s.boxes[s.sel], s.turn) && (await known(db, s.draft, s)))
+        record(s, s.sel, s.draft)
       advance(s, s.end)
       dirty = true
     }
@@ -182,7 +288,7 @@ async function play(db, { action, id, key, index, guess, turn, name }) {
         }
       }
       if (action === 'guess' && typeof guess === 'string' && /^[A-Z]{5}$/.test(guess)) {
-        if (!valid.has(guess)) return { error: 'Word not in dictionary. Try another.' }
+        if (!(await known(db, guess, s))) return { error: 'Word not in dictionary. Try another.' }
         record(s, index, guess)
         advance(s, now)
         dirty = true
@@ -199,7 +305,7 @@ async function play(db, { action, id, key, index, guess, turn, name }) {
     )
       continue
     return {
-      invalid: s.draft?.length === 5 && !valid.has(s.draft),
+      invalid: s.draft?.length === 5 && !(await known(db, s.draft, s)),
       names: s.names || ['Guest 1', 'Guest 2'],
       shared: !!s.boxes[0].shared,
       draft: s.boxes[0].shared ? s.draft || '' : '',

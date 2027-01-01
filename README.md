@@ -21,6 +21,10 @@ Find four hidden five-letter words together while competing for the highest scor
 
 Grey keys remain usable. Keyboard colours follow the selected box. Exact matches count before misplaced letters, so repeated letters cannot earn more matches than the answer contains.
 
+## Friends
+
+The home screen shows your friend code. Adding someone's code makes you friends on both sides. **Invite** creates a room, and your friend sees a Join banner while their home screen is open. There are no accounts: the code belongs to the browser you play in, and clearing its storage gives you a new one. The server keeps codes, display names, friend links and invites.
+
 ## Run locally
 
 Use Node.js 24 or newer with npm. The game and tests use built-in Node modules and the committed word lists. No API keys or package installation are required for local play.
@@ -43,6 +47,7 @@ Tests cover two-client synchronization, hidden answers, scoring, dictionary vali
 | --- | --- |
 | `public/index.html` | Responsive interface, keyboard, timer, invitations and live polling |
 | `api/play.mjs` | Vercel function that forwards game requests to the match server |
+| `engine/` | Word engine: a daily Cloudflare cron that adds new words to the database |
 | `wrangler.jsonc` | Cloudflare Worker and D1 settings for the match server |
 | `vercel.json` | Static output and the rewrite from /play to the function |
 | `server.mjs` | Authoritative turn handling, validation, scoring, room state and answer selection |
@@ -66,6 +71,16 @@ Sign in with `npx wrangler login`, then run `npm run deploy:worker`. For your ow
 The Workers free plan allows 100,000 requests a day. Each open game polls about once or twice a second per player.
 
 A browser keeps its player key in local storage. Names are display labels, not verified accounts. Keep room links private. Rooms expire after 24 hours, and expired records are removed when a new room is created. The server processes deadlines when the next request arrives, using the latest draft received before expiry. Polling latency can delay what the other player sees.
+
+## Word engine
+
+`engine/` is a second Worker, deployed with `npm run deploy:words`. Each day at 03:00 UTC it checks its sources, and when one has changed it rebuilds the `words` table that the match server reads alongside the built-in lists:
+
+- definitions from [CloudBytes English Dictionary](https://github.com/CloudBytes-Academy/English-Dictionary-Open-Source), using its [Open English WordNet](https://github.com/globalwordnet/english-wordnet) rows (CC BY 4.0);
+- word frequency from [FrequencyWords](https://github.com/hermitdave/FrequencyWords) (CC BY-SA 4.0);
+- US and British spelling from [wooorm/dictionaries](https://github.com/wooorm/dictionaries) (see each dictionary's licence there).
+
+A new guess needs a definition. A new answer also has to be common and spelled in lower case, which leaves out names. Offensive and sexual words, plurals and Roman numerals are rejected. New answers join the deck at its next shuffle. To force a rebuild, run `DELETE FROM word_runs` on the database.
 
 ## Dictionaries
 

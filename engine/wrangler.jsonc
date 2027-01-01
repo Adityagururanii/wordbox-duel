@@ -1,0 +1,19 @@
+// The word engine. Deploy with: npm run deploy:words
+{
+  "name": "wordbox-words",
+  "main": "words.mjs",
+  "compatibility_date": "2026-11-01",
+  "workers_dev": false,
+  "preview_urls": false,
+  "observability": { "enabled": true },
+  "triggers": { "crons": ["0 3 * * *"] },
+  "durable_objects": { "bindings": [{ "name": "BUILDER", "class_name": "Builder" }] },
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["Builder"] }],
+  "d1_databases": [
+    {
+      "binding": "DB",
+      "database_name": "wordbox-duel",
+      "database_id": "b5f53572-8fc0-48df-9f92-431577691349"
+    }
+  ]
+}

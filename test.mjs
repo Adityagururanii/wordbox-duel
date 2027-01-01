@@ -236,3 +236,69 @@ for (let cycle = 0; cycle < 2; cycle++) {
   last = seen.slice(-quarter)
   console.log('Cycle', cycle + 1, seen.length, 'distinct words')
 }
+
+// The word engine: its filters, and the server using what it stores.
+const { find, SOURCES } = await import('./engine/rules.mjs')
+const { gzipSync } = await import('node:zlib')
+const entry = (word, definition = 'a thing', source = 'oewn') =>
+  JSON.stringify({ word, definition, source })
+const filler = Array.from({ length: 3000 }, (_, i) =>
+  entry(
+    'z' + [...i.toString(26).padStart(4, '0')].map((c) => 'abcdefghijklmnopqrstuvwxyz'[parseInt(c, 26)]).join(''),
+    'vulgar',
+  ),
+)
+const rows = [
+  entry('qwert'),
+  entry('metro', 'an offensive term'),
+  entry('donna'),
+  entry('Donna'),
+  entry('bitch'),
+  entry('xxxii'),
+  entry('olden', 'a thing', 'webster1913'),
+  ...filler,
+]
+const files = {
+  [SOURCES.definitions]: gzipSync(rows.join('\n')),
+  [SOURCES.frequency]: 'qwert 10\ndonna 9\n',
+  [SOURCES.spellingUS]: 'qwert/S\n',
+  [SOURCES.spellingGB]: '',
+}
+const found = await find(async (url) => new Response(files[url]), new Set(), new Set())
+const words = new Map(found.filter((w) => !w.word.startsWith('Z')).map((w) => [w.word, w.answer]))
+assert.deepEqual([...words], [['QWERT', 1]])
+
+db.exec('CREATE TABLE words (word TEXT PRIMARY KEY, answer INTEGER, added INTEGER)')
+db.exec("INSERT INTO words VALUES ('QWERT',1,0),('QWERU',0,0)")
+db.exec('DELETE FROM answer_deck')
+a = await send(1, 'create')
+id = a.id
+assert(a.waiting, a.error)
+const deck = db.prepare('select words from answer_deck').get().words
+assert.equal(deck.length % 20, 0)
+b = await send(2, 'join')
+const added = await send(1, 'guess', { index: 0, turn: b.end, guess: 'QWERU' })
+assert.equal(added.boxes[0].rows[0]?.guess, 'QWERU', added.error)
+console.log('Word engine passed')
+
+// Friends: codes, mutual add, and an invite that disappears once the room fills.
+const one = await send(1, 'friends', { name: 'Asha' })
+const two = await send(2, 'friends', { name: 'Ben' })
+assert.match(one.me, /^[A-F0-9]{8}$/)
+assert.notEqual(one.me, two.me)
+assert((await send(1, 'befriend', { friend: one.me })).error)
+assert((await send(1, 'befriend', { friend: '00000000' })).error)
+const mine = await send(1, 'befriend', { friend: two.me, name: 'Asha' })
+assert.deepEqual(mine.friends, [{ code: two.me, name: 'Ben', online: true }])
+assert.equal((await send(2, 'friends', { name: 'Ben' })).friends[0].name, 'Asha')
+a = await send(1, 'create', { name: 'Asha' })
+assert((await send(3, 'invite', { friend: two.me, id: a.id })).error)
+await send(1, 'invite', { friend: two.me, id: a.id, name: 'Asha' })
+let inbox = await send(2, 'friends', { name: 'Ben' })
+assert.deepEqual(inbox.invites, [{ code: one.me, name: 'Asha', room: a.id }])
+assert(!JSON.stringify(inbox).includes('1'.repeat(32)), 'a friend must never see your key')
+id = a.id
+await send(2, 'join')
+assert.deepEqual((await send(2, 'friends', { name: 'Ben' })).invites, [])
+assert.deepEqual((await send(1, 'unfriend', { friend: two.me, name: 'Asha' })).friends, [])
+console.log('Friends passed')

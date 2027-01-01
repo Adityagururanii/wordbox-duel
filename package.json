@@ -7,6 +7,7 @@
   "scripts": {
     "build:worker": "node build.mjs",
     "deploy:worker": "node build.mjs && npx wrangler deploy",
+    "deploy:words": "npx wrangler deploy --config engine/wrangler.jsonc",
     "start": "node build.mjs && node local.mjs",
     "test": "node build.mjs && node test.mjs"
   }
