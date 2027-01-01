@@ -1,0 +1,1416 @@
+<!doctype html>
+<html lang="en">
+  <meta charset="utf-8" /><meta
+    name="viewport"
+    content="width=device-width, initial-scale=1"
+  /><title>Wordbox • Two-player duel</title>
+  <style>
+    * {
+      box-sizing: border-box;
+    }
+    body {
+      --ink: #202037;
+      --p: #b9a4ff;
+      --a: #b9a4ff;
+      --b: #ffad84;
+      margin: 0;
+      color: var(--ink);
+      font:
+        bold 16px Arial,
+        sans-serif;
+      background:
+        radial-gradient(#dfdfeb 0.85px, transparent 1px) 0 0/17px 17px,
+        #f7f7fc;
+    }
+    button {
+      color: inherit;
+      font: inherit;
+      background: white;
+      border: 2px solid;
+      border-radius: 11px;
+      box-shadow: 0 3px var(--ink);
+      cursor: pointer;
+      touch-action: manipulation;
+      -webkit-tap-highlight-color: transparent;
+    }
+    button:active {
+      transform: translateY(2px);
+      box-shadow: none;
+    }
+    main {
+      max-width: 950px;
+      padding: 0 16px 16px;
+      margin: auto;
+    }
+    header,
+    nav,
+    .score,
+    .who,
+    .bar,
+    .row,
+    footer,
+    .hint {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+    header {
+      height: clamp(65px, 10vh, 100px);
+    }
+    h1 {
+      margin: 0;
+      display: flex;
+      align-items: center;
+      gap: 9px;
+      font: 1000 34px Arial;
+      letter-spacing: -2px;
+      -webkit-text-stroke: 1px;
+    }
+    svg {
+      height: 1.25em;
+      width: 1.25em;
+      vertical-align: middle;
+      fill: none;
+      stroke: currentColor;
+      stroke-width: 2;
+      stroke-linejoin: round;
+      stroke-linecap: round;
+    }
+    nav {
+      gap: 12px;
+    }
+    nav button {
+      font-size: 14px;
+      padding: 9px 13px;
+    }
+    nav svg {
+      margin-right: 6px;
+    }
+    .score {
+      max-width: 680px;
+      margin: auto;
+      gap: 14px;
+    }
+    .who {
+      border: 2px solid;
+      border-radius: 16px;
+      background: white;
+      padding: 8px 16px 8px 10px;
+      flex: 1;
+      gap: 12px;
+      box-shadow: 0 4px;
+      min-width: 0;
+    }
+    .active {
+      background: var(--p);
+    }
+    .who svg {
+      width: 48px;
+      height: 48px;
+    }
+    .who div {
+      flex: 1;
+    }
+    .who small {
+      display: block;
+      font-size: 10px;
+      letter-spacing: 1px;
+      margin-top: 4px;
+      text-transform: uppercase;
+    }
+    .who strong {
+      font-size: 30px;
+    }
+    #clock {
+      font: 900 29px monospace;
+      letter-spacing: -2px;
+      text-align: center;
+      width: 110px;
+    }
+    #clock svg {
+      width: 24px;
+      margin-right: 5px;
+    }
+    progress {
+      display: block;
+      width: 90%;
+      margin: 2px auto;
+      height: 9px;
+      border: 2px solid;
+      border-radius: 10px;
+      overflow: hidden;
+      background: white;
+      appearance: none;
+    }
+    progress::-webkit-progress-bar {
+      background: white;
+    }
+    progress::-webkit-progress-value {
+      background: var(--p);
+    }
+    .hint {
+      justify-content: center;
+      height: clamp(42px, 6vh, 62px);
+      font-size: 14px;
+      text-align: center;
+    }
+    #boards {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 16px;
+    }
+    .board {
+      padding: 0;
+      overflow: hidden;
+      box-shadow: 0 4px;
+      border-radius: 16px;
+    }
+    .bar {
+      padding: 10px 13px;
+      background: #eeeef6;
+      border-bottom: 2px solid;
+      font-size: 16px;
+    }
+    .bar span {
+      font-size: 12px;
+    }
+    .missed .bar {
+      background: #ffdfaa;
+    }
+    .missed .bar span {
+      letter-spacing: 1px;
+      font-size: 14px;
+    }
+    .selected .bar {
+      background: var(--p);
+    }
+    .selected {
+      box-shadow:
+        0 4px var(--ink),
+        0 0 0 4px var(--p);
+    }
+    .grid {
+      display: grid;
+      grid-template-columns: repeat(5, 1fr);
+      gap: 5px;
+      padding: 13px;
+      max-width: clamp(168px, 27vh, 220px);
+      margin: auto;
+    }
+    .tile {
+      aspect-ratio: 1;
+      display: grid;
+      place-items: center;
+      border: 1.6px solid #d4d5e1;
+      background: #f7f7fb;
+      border-radius: 6px;
+      font: 900 clamp(15px, 2.5vh, 21px) Arial;
+    }
+    .next {
+      border: 2px solid #343348;
+      background: white;
+    }
+    .next.cursor {
+      background: color-mix(in srgb, var(--p) 32%, white);
+    }
+    .c1,
+    .c2,
+    .c3 {
+      border-color: var(--ink);
+    }
+    .c1 {
+      background: #9b9fad;
+      color: white;
+    }
+    .c2 {
+      background: #ffdb64;
+    }
+    .c3,
+    .won .bar {
+      background: #73dfa5;
+    }
+    footer {
+      justify-content: center;
+      gap: 20px;
+      font-size: 12px;
+      height: 48px;
+    }
+    i {
+      display: inline-block;
+      width: 13px;
+      height: 13px;
+      border-radius: 4px;
+      border: 1.5px solid var(--ink);
+      vertical-align: -2px;
+      margin-right: 5px;
+    }
+    #keys {
+      max-width: 635px;
+      margin: auto;
+    }
+    .row {
+      justify-content: center;
+      gap: 6px;
+      margin-bottom: 8px;
+    }
+    .row button {
+      width: 9%;
+      padding: 0;
+      height: clamp(40px, 6vh, 56px);
+      font-size: 19px;
+      font-weight: 900;
+      border-radius: 9px;
+    }
+    .row .wide {
+      width: 14%;
+      font-size: 14px;
+    }
+    .go {
+      background: var(--p);
+    }
+    dialog {
+      color: inherit;
+      padding: 25px;
+      border: 2px solid;
+      max-width: min(400px, 92%);
+      border-radius: 18px;
+      box-shadow: 0 5px;
+    }
+    dialog::backdrop {
+      background: #17183480;
+    }
+    dialog p {
+      font-weight: 500;
+      line-height: 1.5;
+    }
+    dialog button {
+      padding: 10px 17px;
+      margin: 5px;
+    }
+    h2 {
+      margin: 0;
+    }
+    @media (max-width: 700px) {
+      main {
+        padding: 0 9px 6px;
+        max-width: 460px;
+      }
+      header {
+        height: 56px;
+      }
+      h1 {
+        font-size: 25px;
+      }
+      nav button {
+        padding: 7px;
+      }
+      nav span {
+        display: none;
+      }
+      nav svg {
+        margin: 0;
+      }
+      .score {
+        gap: 7px;
+      }
+      .who {
+        padding: 6px;
+        gap: 5px;
+        font-size: 13px;
+        border-radius: 10px;
+      }
+      .who small {
+        font-size: 7px;
+        letter-spacing: 0;
+      }
+      .who strong {
+        font-size: 16px;
+      }
+      .who svg {
+        width: 28px;
+        height: 32px;
+      }
+      #clock {
+        width: 65px;
+        font-size: 21px;
+      }
+      #clock svg {
+        display: none;
+      }
+      .hint {
+        font-size: 12px;
+        height: 36px;
+      }
+      #boards {
+        grid-template-columns: 1fr 1fr;
+        gap: 11px;
+      }
+      .board {
+        border-radius: 11px;
+      }
+      .bar {
+        padding: 5px 9px;
+        font-size: 13px;
+      }
+      .bar span {
+        font-size: 10px;
+      }
+      .grid {
+        max-width: clamp(112px, calc(41svh - 182px), 168px);
+        gap: 3px;
+        padding: 6px;
+      }
+      .tile {
+        font-size: 14px;
+        border-radius: 4px;
+      }
+      footer {
+        gap: 11px;
+        height: 36px;
+        font-size: 10px;
+      }
+      .row {
+        gap: 3px;
+        margin-bottom: 6px;
+      }
+      .row button {
+        height: clamp(34px, 5svh, 45px);
+        font-size: 16px;
+        border-radius: 6px;
+        border-width: 1.6px;
+        flex: 1;
+      }
+      .row .wide {
+        flex: 1.7;
+        font-size: 11px;
+      }
+    }
+  </style>
+  <style>
+    body.home main > :not(header),
+    body.home #reset {
+      display: none;
+    }
+    body:not(.home) article {
+      display: none;
+    }
+    article {
+      max-width: 440px;
+      width: 94%;
+      margin: 6vh auto;
+      text-align: center;
+      background: white;
+      border: 3px solid;
+      border-radius: 24px;
+      box-shadow: 0 7px;
+      padding: 32px 24px;
+    }
+    article svg {
+      width: 95px;
+      height: 95px;
+    }
+    article h2 {
+      font: 1000 34px Arial;
+      letter-spacing: -1.6px;
+      margin-top: 14px;
+    }
+    article p {
+      font-size: 14px;
+      color: #61617a;
+      margin: 12px 0 26px;
+    }
+    article button,
+    input {
+      padding: 14px;
+      border-radius: 12px;
+    }
+    article button {
+      background: #ffda64;
+    }
+    #create,
+    #copy {
+      width: 100%;
+      background: var(--a);
+    }
+    input {
+      width: 65%;
+      border: 2px solid var(--ink);
+      font: bold 16px monospace;
+      text-transform: uppercase;
+      letter-spacing: 1px;
+    }
+    .versus {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 18px;
+      font: italic 1000 26px Arial;
+    }
+    .versus svg:last-child {
+      transform: scaleX(-1);
+    }
+    article small {
+      display: block;
+      margin: 20px;
+      color: #77778a;
+    }
+    #err {
+      color: #b43e28;
+      margin-top: 14px;
+      font-size: 14px;
+    }
+    #room {
+      font: 900 30px monospace;
+      letter-spacing: 5px;
+      margin: 16px;
+    }
+    #leave {
+      background: white;
+      margin-top: 18px;
+      padding: 9px 16px;
+    }
+    #keys.inactive {
+      opacity: 0.6;
+      pointer-events: none;
+    }</style
+  ><style>
+    .identity {
+      display: flex;
+      background: #eeeef6;
+      padding: 4px;
+      border-radius: 12px;
+      gap: 4px;
+      margin-bottom: 15px;
+    }
+    .identity button {
+      flex: 1;
+      border: 0;
+      background: transparent;
+      padding: 10px 4px;
+      font-size: 14px;
+      box-shadow: none;
+      border-radius: 9px;
+    }
+    .identity button[aria-pressed='true'] {
+      background: white;
+      box-shadow: 0 2px 4px #20203726;
+    }
+    #nickname {
+      width: 100%;
+      text-transform: none;
+      letter-spacing: 0;
+      font: 600 16px Arial;
+      margin-bottom: 15px;
+    }
+    .row .c1 {
+      background: #bcbfcb;
+      color: var(--ink);
+    }
+    .who div {
+      min-width: 0;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .who svg {
+      flex-shrink: 0;
+    }
+    article {
+      margin: 3vh auto;
+    }
+    article p {
+      margin-bottom: 18px;
+    }
+    @media (max-width: 480px) {
+      article {
+        padding: 24px 14px;
+      }
+      article p {
+        font-size: 13px;
+      }
+      .who svg {
+        width: 22px;
+      }
+      .who {
+        gap: 3px;
+        padding: 6px 4px;
+      }
+      .who small {
+        letter-spacing: -0.1px;
+      }
+    }
+    .hint.invalid {
+      color: #a72941;
+    }
+    html {
+      -webkit-text-size-adjust: 100%;
+      text-size-adjust: 100%;
+    }
+    body {
+      --edge: 2px;
+      --pad: 11px;
+      --gap: 5px;
+      --head: 38px;
+      --key: clamp(40px, 6svh, 54px);
+      --cell: clamp(24px, calc(9svh - 29px), 37px);
+    }
+    button {
+      appearance: none;
+      -webkit-appearance: none;
+      user-select: none;
+      transition:
+        background-color 0.14s,
+        box-shadow 0.14s,
+        transform 0.08s;
+    }
+    main {
+      padding-bottom: max(10px, env(safe-area-inset-bottom));
+    }
+    header {
+      height: clamp(58px, 9svh, 88px);
+    }
+    .score {
+      font-variant-numeric: tabular-nums;
+    }
+    .who,
+    .bar,
+    .tile {
+      transition:
+        background-color 0.16s,
+        border-color 0.16s,
+        color 0.16s;
+    }
+    .who span {
+      display: block;
+      text-overflow: ellipsis;
+      overflow: hidden;
+    }
+    .who small {
+      line-height: 1.2;
+    }
+    #clock {
+      font-variant-numeric: tabular-nums;
+      white-space: nowrap;
+      flex: none;
+    }
+    progress::-webkit-progress-value {
+      transition: background-color 0.15s;
+    }
+    .hint {
+      height: clamp(38px, 6svh, 56px);
+    }
+    #boards {
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      gap: 14px;
+    }
+    .board {
+      display: flex;
+      flex-direction: column;
+      align-items: stretch;
+      min-width: 0;
+      cursor: pointer;
+      background: white;
+      box-shadow: 0 3px var(--ink);
+    }
+    .board:active {
+      transform: none;
+    }
+    .bar {
+      padding: 0 11px;
+      height: var(--head);
+      line-height: 1;
+      flex: none;
+      white-space: nowrap;
+    }
+    .bar span {
+      font-variant-numeric: tabular-nums;
+    }
+    .grid {
+      margin: 0 auto;
+      width: 100%;
+      max-width: calc(5 * var(--cell) + 4 * var(--gap) + 2 * var(--pad));
+      display: grid;
+      grid-template-columns: repeat(5, minmax(0, 1fr));
+      grid-template-rows: repeat(6, var(--cell));
+      padding: var(--pad);
+      gap: var(--gap);
+    }
+    .tile {
+      min-width: 0;
+      min-height: 0;
+      aspect-ratio: auto;
+      border: 0;
+      box-shadow: inset 0 0 0 1.5px #d9dae5;
+      line-height: 1;
+      font-size: clamp(14px, calc(var(--cell) * 0.61), 22px);
+      font-weight: 800;
+      overflow: hidden;
+    }
+    .tile.next {
+      box-shadow: inset 0 0 0 1.7px #45455e;
+    }
+    .tile.cursor {
+      box-shadow: inset 0 0 0 2px var(--ink);
+    }
+    .tile.typed {
+      animation: tap 0.12s ease-out;
+    }
+    .tile.c1,
+    .tile.c2,
+    .tile.c3 {
+      box-shadow: inset 0 0 0 1.5px #20203730;
+      animation: settle 0.18s ease-out;
+    }
+    .tile.c1 {
+      background: #777b90;
+    }
+    @keyframes tap {
+      from {
+        transform: scale(0.92);
+      }
+      to {
+        transform: scale(1);
+      }
+    }
+    @keyframes settle {
+      from {
+        transform: translateY(-1px);
+      }
+      to {
+        transform: translateY(0);
+      }
+    }
+    .selected {
+      box-shadow:
+        0 3px var(--ink),
+        0 0 0 3px var(--p);
+    }
+    footer {
+      height: 42px;
+    }
+    #keys {
+      transition: opacity 0.15s;
+      user-select: none;
+    }
+    #keys.inactive {
+      opacity: 0.75;
+    }
+    .row button {
+      height: var(--key);
+      min-width: 0;
+      line-height: 1;
+      display: grid;
+      place-items: center;
+    }
+    .row:last-child {
+      margin-bottom: 0;
+    }
+    form {
+      display: flex;
+      gap: 8px;
+    }
+    #code {
+      flex: 1;
+      min-width: 0;
+      width: auto;
+    }
+    @media (max-width: 700px) {
+      body {
+        --head: 27px;
+        --gap: 3px;
+        --pad: 6px;
+        --key: clamp(36px, 5.3svh, 48px);
+        --cell: clamp(17px, calc((84svh - 323px - env(safe-area-inset-bottom)) / 12), 35px);
+      }
+      main {
+        padding-inline: 10px;
+        max-width: 476px;
+      }
+      header {
+        height: 54px;
+      }
+      nav {
+        gap: 9px;
+      }
+      nav button {
+        height: 35px;
+        width: 36px;
+      }
+      .who {
+        height: 46px;
+      }
+      .who small {
+        font-size: 8px;
+      }
+      .who strong {
+        font-size: 17px;
+      }
+      .hint {
+        height: 34px;
+      }
+      #boards {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 11px;
+      }
+      .bar {
+        padding: 0 9px;
+      }
+      .bar span {
+        font-size: 11px;
+      }
+      .missed .bar span {
+        font-size: 12px;
+      }
+      .grid {
+        max-width: calc(5 * var(--cell) + 4 * var(--gap) + 2 * var(--pad) + 24px);
+      }
+      .tile {
+        border-radius: 5px;
+      }
+      footer {
+        height: 34px;
+        gap: clamp(6px, 2.4vw, 13px);
+        font-size: clamp(9px, 2.8vw, 12px);
+      }
+      i {
+        width: 11px;
+        height: 11px;
+        margin-right: 3px;
+      }
+      .row {
+        gap: 4px;
+        margin-bottom: 7px;
+      }
+      .row:nth-child(2) {
+        padding-inline: 4.9%;
+      }
+      .row button {
+        font-size: 17px;
+        box-shadow: 0 2px var(--ink);
+      }
+      .row .wide {
+        font-size: 12px;
+      }
+      .row button:last-child[data-k='-'] {
+        font-size: 18px;
+      }
+    }
+    @media (max-width: 700px) and (max-height: 675px) {
+      body {
+        --head: 24px;
+        --pad: 4px;
+        --gap: 2px;
+        --cell: clamp(15px, calc((100svh - 384px - env(safe-area-inset-bottom)) / 12), 24px);
+      }
+      header {
+        height: 46px;
+      }
+      .who {
+        height: 39px;
+      }
+      .hint,
+      footer {
+        height: 29px;
+      }
+    }
+    @media (max-height: 600px) and (min-width: 601px) {
+      body:not(.home) {
+        --head: 23px;
+        --gap: 2px;
+        --pad: 4px;
+        --cell: clamp(13px, calc((100svh - 254px) / 6), 30px);
+        --key: clamp(28px, 7.5svh, 39px);
+      }
+      body:not(.home) main {
+        max-width: 920px;
+        display: grid;
+        grid-template-columns: 1fr 2fr 1fr;
+        align-items: center;
+        padding: 6px 10px;
+      }
+      body:not(.home) header {
+        grid-area: 1/1/2/4;
+        height: 39px;
+      }
+      h1 {
+        font-size: 22px;
+      }
+      nav span {
+        display: none;
+      }
+      nav svg {
+        margin: 0;
+      }
+      nav button {
+        padding: 5px;
+      }
+      .score {
+        grid-area: 1/2;
+        width: 100%;
+        gap: 6px;
+        z-index: 1;
+      }
+      .who {
+        height: 35px;
+        padding: 3px 6px;
+        gap: 4px;
+        font-size: 12px;
+        border-radius: 9px;
+      }
+      .who svg {
+        width: 22px;
+        height: 22px;
+      }
+      .who small {
+        font-size: 7px;
+        margin-top: 1px;
+      }
+      .who strong {
+        font-size: 16px;
+      }
+      #clock {
+        width: 55px;
+        font-size: 18px;
+      }
+      #clock svg {
+        display: none;
+      }
+      .hint,
+      #boards,
+      footer,
+      #keys {
+        grid-column: 1/-1;
+        width: 100%;
+      }
+      .hint,
+      footer {
+        height: 25px;
+        font-size: 11px;
+      }
+      #boards {
+        grid-template-columns: repeat(4, minmax(0, 1fr));
+        gap: 10px;
+      }
+      .bar {
+        font-size: 12px;
+        padding: 0 6px;
+      }
+      .bar span {
+        font-size: 10px;
+      }
+      .grid {
+        max-width: calc(5 * var(--cell) + 42px);
+      }
+      .tile {
+        font-size: clamp(12px, 3.8svh, 17px);
+        border-radius: 4px;
+      }
+      .row {
+        margin-bottom: 5px;
+      }
+      .row button {
+        font-size: 15px;
+      }
+    }
+    @media (max-height: 590px) and (max-width: 600px) {
+      body {
+        --cell: 16px;
+        --key: 34px;
+      }
+      .tile {
+        font-size: 12px;
+      }
+      .hint,
+      footer {
+        height: 26px;
+      }
+    }
+    @media (prefers-reduced-motion: reduce) {
+      * {
+        animation: none !important;
+        transition: none !important;
+      }
+    }
+  </style>
+  <body class="home">
+    <main>
+      <header>
+        <h1>
+          <svg viewBox="0 0 40 42">
+            <path fill="#ffda64" d="M3 11 20 2 37 11 20 21Z" />
+            <path fill="#b9a4ff" d="M3 11 20 21V40L3 30Z" />
+            <path fill="#ffad84" d="M37 11 20 21V40L37 30Z" />
+            <path d="M9 21v3m5 0v3m12 0v-3m5 0v-3" stroke-width="3" /></svg
+          >Wordbox
+        </h1>
+        <nav>
+          <button id="help" aria-label="How to play">
+            <svg viewBox="0 0 24 24">
+              <circle cx="12" cy="12" r="10" />
+              <path d="M9 9a3 3 0 1 1 4 3q-1 0-1 2m0 3h.1" /></svg
+            ><span>How to play</span></button
+          ><button id="reset" aria-label="New game">
+            <svg viewBox="0 0 24 24"><path d="M3 4v6h6M3 10a9 9 0 1 1 2 8" /></svg
+            ><span>New game</span>
+          </button>
+        </nav>
+      </header>
+      <div class="score">
+        <div class="who"></div>
+        <div id="clock">
+          <svg viewBox="0 0 24 24">
+            <circle cx="12" cy="14" r="8" />
+            <path d="M10 2h4m-2 0v4m7 2 2-2m-9 4v4l3 1" /></svg
+          ><span id="time">0:20</span><progress max="20" value="20"></progress>
+        </div>
+        <div class="who"></div>
+      </div>
+      <div class="hint" role="status"></div>
+      <div id="boards"></div>
+      <footer>
+        <span><i class="c3"></i>Green +10</span><span><i class="c2"></i>Yellow +5</span
+        ><span><i class="c1"></i>Absent</span><span>Word +100</span>
+      </footer>
+      <div id="keys"></div>
+    </main>
+    <article>
+      <div class="versus"></div>
+      <section id="lobby">
+        <h2>Wordbox Duel</h2>
+        <p>4 words · 6 shared tries per box · 20s turns</p>
+        <div class="identity">
+          <button id="guest" aria-pressed="true">Play as guest</button
+          ><button id="named" aria-pressed="false">Use my name</button>
+        </div>
+        <input
+          id="nickname"
+          aria-label="Display name"
+          placeholder="Enter your name"
+          maxlength="14"
+          hidden
+          autocomplete="nickname"
+        />
+        <button id="create">Create online room</button><small>or join a friend</small>
+        <form>
+          <input id="code" placeholder="Room code" aria-label="Room code" maxlength="8" required />
+          <button>Join →</button>
+        </form>
+      </section>
+      <section id="invite" hidden>
+        <h2>Waiting for a rival</h2>
+        <p>
+          Share this code or send the invite link.<br />Play starts as soon as your friend joins.
+        </p>
+        <div id="room"></div>
+        <button id="copy">Copy invite link</button><br /><button id="leave">Leave room</button>
+      </section>
+      <div id="err" role="status"></div>
+    </article>
+    <dialog></dialog>
+    <script>
+      const $ = (s) => document.querySelector(s)
+      function sprite(p) {
+        let pixels = p
+          ? [
+              '..k.....k..',
+              '..kok.kok..',
+              '..kkkkkkk..',
+              '.koooooook.',
+              'koowkoowkok',
+              'koowkoowkok',
+              'koooooooook',
+              '.kookkko ok.'.replace(' ', ''),
+              '..koooook..',
+              '.kkk...kkk.',
+            ]
+          : [
+              '.....kk....',
+              '....kvk....',
+              '..kkkkkkk..',
+              '.kvvvvvvvk.',
+              'kvvkwvvkwvk',
+              'kvvkwvvkwvk',
+              'kvvvvvvvvvk',
+              'kvvkkkvvvvk',
+              '.kvvvvvvvk.',
+              '.kk.kk.kkk.',
+            ]
+        return (
+          '<svg viewBox="0 0 11 10" style="stroke:none" shape-rendering="crispEdges">' +
+          pixels
+            .map((l, y) =>
+              [...l]
+                .map((c, x) =>
+                  c === '.'
+                    ? ''
+                    : '<rect x="' +
+                      x +
+                      '" y="' +
+                      y +
+                      '" width="1" height="1" fill="' +
+                      { k: '#202037', v: '#9575fa', o: '#ff8548', w: 'white' }[c] +
+                      '"/>',
+                )
+                .join(''),
+            )
+            .join('') +
+          '</svg>'
+        )
+      }
+      $('.versus').innerHTML = sprite(0) + 'VS' + sprite(1)
+      let key =
+        localStorage.wordPlayer ||
+        (localStorage.wordPlayer = Array.from(crypto.getRandomValues(new Uint8Array(16)), (n) =>
+          n.toString(16).padStart(2, '0'),
+        ).join(''))
+      let submitting = false
+      let id = location.hash.slice(1).toUpperCase(),
+        s,
+        busy = false,
+        sel = 0,
+        draft = '',
+        offset = 0,
+        queued = false,
+        offline = false
+      $('#code').value = id
+      const mine = () => s && !s.waiting && !s.done && s.turn === s.p
+      const available = (b) => b.win === null && b.rows.length < 6
+      const score = (p) => s.points[p]
+      const result = () =>
+        score(0) === score(1) ? "It's a draw!" : s.names[score(0) > score(1) ? 0 : 1] + ' wins!'
+      function modal(title, body, again = false) {
+        let d = $('dialog')
+        d.innerHTML =
+          '<h2>' +
+          title +
+          '</h2><p>' +
+          body +
+          '</p><button>Close</button>' +
+          (again ? '<button class=go>New room</button>' : '')
+        d.querySelector('button').onclick = () => d.close()
+        if (again) d.lastChild.onclick = leave
+        if (!d.open) d.showModal()
+      }
+      function leave() {
+        history.replaceState(null, '', location.pathname)
+        location.reload()
+      }
+      $('#leave').onclick = leave
+      $('#reset').onclick = () =>
+        modal(
+          'Leave this match?',
+          'You’ll return to the lobby. Your friend can keep playing.',
+          true,
+        )
+      $('#help').onclick = () =>
+        modal(
+          'How to play',
+          'Create a room and send the link to a friend. The host goes first when a friend joins.<br><br>Pick any open box and enter five letters. Both players share six tries per box. Your opponent sees you type and erase letters. Press Enter to lock in the row. Green means correct, yellow means misplaced and grey means absent or an extra copy. Grey keys stay usable. You have 20 seconds per turn.<br><br>Each guess ends your turn. A valid five-letter word submits automatically at zero. Empty, incomplete or invalid words pass the turn without using a try. After six misses the answer appears above that box. Each yellow earns 5 points and each green earns 10. A solved word earns 100 total and locks the box. Highest score wins. The clock keeps running while this is open.',
+        )
+      const nickname = $('#nickname')
+      function identity(named) {
+        nickname.hidden = !named
+        $('#named').setAttribute('aria-pressed', String(named))
+        $('#guest').setAttribute('aria-pressed', String(!named))
+        $('#err').textContent = ''
+        if (named) nickname.focus()
+      }
+      $('#guest').onclick = () => identity(false)
+      $('#named').onclick = () => identity(true)
+      $('#create').onclick = () => request('create')
+      $('form').onsubmit = (e) => {
+        e.preventDefault()
+        id = $('#code').value.trim().toUpperCase()
+        request('join')
+      }
+      $('#copy').onclick = async () => {
+        try {
+          await navigator.clipboard.writeText(location.href)
+          $('#copy').textContent = 'Link copied!'
+        } catch {
+          prompt('Copy invite link', location.href)
+        }
+      }
+      async function request(action) {
+        let name = nickname.hidden ? '' : (nickname.value || '').trim()
+        if (
+          (action === 'create' || action === 'join') &&
+          nickname.hidden === false &&
+          !/[\p{L}\p{N}]/u.test(name)
+        ) {
+          $('#err').textContent = 'Enter a name or choose Play as guest.'
+          nickname.focus()
+          return
+        }
+        if (busy) {
+          if (action === 'guess' || action === 'select' || action === 'draft')
+            queued = { action, end: s.end }
+          return
+        }
+        busy = true
+        $('#err').textContent = ''
+        let sent = Date.now(),
+          old = s
+        submitting = action === 'guess'
+        try {
+          let r = await fetch('/play', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ id, key, name, action, index: sel, turn: s?.end, guess: draft }),
+            signal: AbortSignal.timeout(7000),
+          })
+          let data = await r.json()
+          if (data.error) {
+            $('#err').textContent = data.error
+            if (s) $('.hint').textContent = data.error
+            return
+          }
+          if (
+            old &&
+            !offline &&
+            action === 'poll' &&
+            old.end === data.end &&
+            old.turn === data.turn &&
+            old.sel === data.sel &&
+            old.draft === data.draft
+          )
+            return
+          if (!old || old.end !== data.end || offline)
+            offset = data.now - Math.round((sent + Date.now()) / 2)
+          s = data
+          offline = false
+          if (!old) {
+            id = s.id
+            history.replaceState(null, '', '#' + id)
+            localStorage['room' + id] = key
+          }
+          if (s.waiting) {
+            $('#lobby').hidden = true
+            $('#invite').hidden = false
+            $('#room').textContent = id
+            return
+          }
+          document.body.className = ''
+          if (!old || old.end !== s.end || old.turn !== s.turn || !mine()) {
+            draft = s.draft || ''
+            sel = s.sel
+            queued = false
+          }
+          render()
+          if (s.done && !old?.done)
+            modal(
+              result(),
+              score(0) +
+                ' – ' +
+                score(1) +
+                ' · Match complete<br><br>' +
+                s.boxes
+                  .map(
+                    (b, i) =>
+                      'Box ' + (i + 1) + ' &nbsp; <strong>' + (b.answer || '—') + '</strong>',
+                  )
+                  .join('<br>'),
+              true,
+            )
+        } catch {
+          offline = true
+          $('#err').textContent = 'Connection lost. Try again.'
+          $('.hint').textContent = 'Reconnecting…'
+        } finally {
+          submitting = false
+          busy = false
+          if (queued) {
+            let q = queued
+            queued = false
+            if (q.end === s.end) request(q.action)
+          }
+        }
+      }
+      const buttons = ['QWERTYUIOP', 'ASDFGHJKL', '+ZXCVBNM-']
+      const boardHost = $('#boards')
+      boardHost.innerHTML = Array.from(
+        { length: 4 },
+        (_, i) =>
+          '<button class="board" data-i="' +
+          i +
+          '"><div class=bar>Box ' +
+          (i + 1) +
+          '<span></span></div><div class=grid>' +
+          '<div class=tile></div>'.repeat(30) +
+          '</div></button>',
+      ).join('')
+      $('#keys').innerHTML = buttons
+        .map(
+          (line) =>
+            '<div class=row>' +
+            [...line]
+              .map(
+                (l) =>
+                  '<button data-k="' +
+                  l +
+                  '" ' +
+                  (l === '+'
+                    ? 'class="wide go"'
+                    : l === '-'
+                      ? 'class=wide aria-label="Backspace"'
+                      : '') +
+                  '>' +
+                  (l === '+' ? 'Enter' : l === '-' ? '⌫' : l) +
+                  '</button>',
+              )
+              .join('') +
+            '</div>',
+        )
+        .join('')
+      const boards = Array.from({ length: 4 }, (_, i) => {
+        const selector = '[data-i="' + i + '"]'
+        return {
+          node: $(selector),
+          label: $(selector + ' .bar span'),
+          tiles: Array.from({ length: 30 }, (_, j) =>
+            $(selector + ' .tile:nth-child(' + (j + 1) + ')'),
+          ),
+        }
+      })
+      const players = Array.from(document.querySelectorAll('.who'), (node, p) => {
+        node.innerHTML = sprite(p) + '<div><span></span><small></small></div><strong></strong>'
+        const prefix = '.score .who:' + (p ? 'last' : 'first') + '-child '
+        return {
+          node,
+          name: $(prefix + 'span'),
+          status: $(prefix + 'small'),
+          points: $(prefix + 'strong'),
+        }
+      })
+      const letters = [...buttons.join('')]
+        .filter((l) => /[A-Z]/.test(l))
+        .map((l) => [l, $('[data-k="' + l + '"]')])
+      function paint(el, value) {
+        if (el.textContent !== String(value)) el.textContent = value
+      }
+      function style(el, value) {
+        if (el.className !== value) el.className = value
+      }
+      function render() {
+        document.body.style.setProperty('--p', s.turn ? 'var(--b)' : 'var(--a)')
+        players.forEach(({ node, name, status, points }, p) => {
+          const playing = !s.done && s.turn === p
+          style(node, 'who' + (playing ? ' active' : ''))
+          paint(name, s.names[p])
+          paint(status, (p === s.p ? 'You' : 'Rival') + (playing ? ' • Turn' : ''))
+          paint(points, score(p))
+        })
+        const invalid = mine() && s.invalid && draft === s.draft && sel === s.sel
+        style($('.hint'), invalid ? 'hint invalid' : 'hint')
+        paint(
+          $('.hint'),
+          s.done
+            ? result()
+            : invalid
+              ? 'Word not in dictionary. Try another.'
+              : mine() && draft.length === 5
+                ? 'Press Enter or wait for auto-submit'
+                : mine()
+                  ? 'Your turn · Box ' + (sel + 1) + ' selected'
+                  : s.names[s.turn] +
+                    (draft ? ' is typing' : ' is playing') +
+                    ' · Box ' +
+                    (sel + 1),
+        )
+        s.boxes.forEach((b, i) => {
+          const active = sel === i && !s.done && available(b),
+            won = b.win !== null
+          const { node, label, tiles } = boards[i]
+          style(
+            node,
+            'board' + (active ? ' selected' : '') + (won ? ' won' : b.answer ? ' missed' : ''),
+          )
+          paint(label, won ? 'P' + (b.win + 1) + ' ✓' : b.answer || 6 - b.rows.length + ' left')
+          tiles.forEach((tile, j) => {
+            const n = Math.floor(j / 5),
+              k = j % 5,
+              row = b.rows[n],
+              next = active && n === b.rows.length
+            const letter = row ? row.guess[k] : next ? draft[k] || '' : ''
+            style(
+              tile,
+              'tile' +
+                (row
+                  ? ' c' + row.c[k]
+                  : next
+                    ? ' next' + (k === draft.length ? ' cursor' : letter ? ' typed' : '')
+                    : ''),
+            )
+            paint(tile, letter)
+          })
+        })
+        const colors = {}
+        for (let row of s.boxes[sel].rows)
+          if (row)
+            [...row.guess].forEach((l, i) => (colors[l] = Math.max(colors[l] || 0, row.c[i])))
+        style($('#keys'), mine() ? '' : 'inactive')
+        for (const [l, key] of letters) style(key, colors[l] ? 'c' + colors[l] : '')
+        tick()
+      }
+      $('#boards').onclick = (e) => {
+        let el = e.target.closest('button')
+        if (!el || !mine() || submitting || queued?.action === 'guess') return
+        let i = +el.dataset.i
+        if (i !== sel && available(s.boxes[i])) {
+          sel = i
+          draft = ''
+          render()
+          request('select')
+        }
+      }
+      function type(l) {
+        if (
+          !mine() ||
+          Date.now() + offset >= s.end ||
+          $('dialog').open ||
+          submitting ||
+          queued?.action === 'guess'
+        )
+          return
+        if (l === '+') {
+          if (draft.length === 5) request('guess')
+          else $('.hint').textContent = 'Enter all five letters first'
+          return
+        }
+        const previous = draft
+        if (l === '-') draft = draft.slice(0, -1)
+        else if (/^[A-Z]$/.test(l) && draft.length < 5) draft += l
+        if (draft === previous) return
+        render()
+        if (s.shared) request('draft')
+      }
+      $('#keys').onclick = (e) => {
+        if (e.target.dataset.k) type(e.target.dataset.k)
+      }
+      onkeydown = (e) => {
+        if (!mine() || e.metaKey || e.ctrlKey || $('dialog').open) return
+        if (e.key === 'Enter' || e.key === 'Backspace') e.preventDefault()
+        type(e.key === 'Enter' ? '+' : e.key === 'Backspace' ? '-' : e.key.toUpperCase())
+      }
+      function tick() {
+        if (!s || s.waiting) return
+        let t = Math.max(0, (s.end - Date.now() - offset) / 1000)
+        if (!t && !s.done && !busy && !offline && Date.now() > nextExpiryCheck) {
+          nextExpiryCheck = Date.now() + 400
+          request('poll')
+        }
+        paint($('#time'), '0:' + String(Math.ceil(t)).padStart(2, '0'))
+        $('progress').value = t
+        $('#clock').style.color = t < 6 ? '#bc3535' : ''
+      }
+      let nextExpiryCheck = 0
+      setInterval(tick, 100)
+      function sync() {
+        if (s && !s.done && !busy) request('poll')
+        setTimeout(sync, s && !s.waiting && !mine() && !document.hidden ? 220 : 950)
+      }
+      sync()
+      if (id && localStorage['room' + id] === key) request('poll')
+    </script>
+  </body>
+</html>

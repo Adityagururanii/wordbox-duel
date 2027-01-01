@@ -1,0 +1,81 @@
+# Wordbox Duel
+
+[Play Wordbox Duel](https://wordbox-duel.vercel.app) · Online word game for two players
+
+Find four hidden five-letter words together while competing for the highest score. Both players see the same boards, including letters as the other player types and erases them.
+
+## Play a match
+
+1. Choose a guest identity or enter a display name. Create a room and share the invite link or eight-character code.
+2. Have a friend join from another device or browser profile. The host goes first.
+3. Pick any open box, type five letters and press Enter. Each box has six attempts shared between both players.
+4. A complete dictionary word submits automatically when the 20-second timer expires. Empty, partial and invalid entries pass the turn without filling a row. If you submit an invalid word early, you can correct it until the deadline.
+5. A solved box closes immediately. After six misses the answer appears above the box. When all four boxes close, the game displays the answers and final scores.
+
+| Feedback | Meaning | Points |
+| --- | --- | ---: |
+| 🟩 Green | Right letter and position | 10 |
+| 🟨 Yellow | Right letter in another position | 5 |
+| ⬜ Grey | Absent letter or extra copy | 0 |
+| Five greens | Solved word | 100 total |
+
+Grey keys remain usable. Keyboard colours follow the selected box. Exact matches count before misplaced letters, so repeated letters cannot earn more matches than the answer contains.
+
+## Run locally
+
+Use Node.js 24 or newer with npm. The game and tests use built-in Node modules and the committed word lists. No API keys or package installation are required for local play.
+
+```sh
+npm start
+```
+
+Open [the local game](http://127.0.0.1:3000) in two separate browser profiles, or use a regular window and a private window. Tabs in one profile share a player identity. The local server binds to loopback and keeps matches in memory until stopped. Set the PORT environment variable to change the port.
+
+```sh
+npm test
+```
+
+Tests cover two-client synchronization, hidden answers, scoring, dictionary validation, timeout behaviour, answer reveals, and two full answer rotations.
+
+## Source map
+
+| Path | Purpose |
+| --- | --- |
+| `public/index.html` | Responsive interface, keyboard, timer, invitations and live polling |
+| `api/play.mjs` | Vercel function that forwards game requests to the match server |
+| `vercel.json` | Static output and the rewrite from /play to the function |
+| `server.mjs` | Authoritative turn handling, validation, scoring, room state and answer selection |
+| `build.mjs` | Bundles the HTML and dictionaries into a single Worker module |
+| `local.mjs` | Local HTTP server and in-memory SQLite adapter |
+| `test.mjs` | Match tests, simulated clients and dictionary rotation checks |
+| `dictionary/` | Guess and answer lists, generator and licence notices |
+
+## Hosting
+
+The production frontend and API proxy run on Vercel. The existing match server runs separately on ChatGPT Sites with a Cloudflare D1 database. Both addresses use the same rooms. Deploying the frontend alone leaves server logic unchanged.
+
+### Vercel
+
+Import this repository at its root, or run `npx vercel --prod` from a linked checkout. The static output directory is `public`. The proxy defaults to the existing public match endpoint. Set `WORDBOX_PLAY_URL` to the full HTTPS /play endpoint of your own Worker for an isolated deployment. Keep development traffic on the local server to avoid using production rooms.
+
+### Match server
+
+Run `npm run build:worker` to produce `dist/server/index.js`. Deploy this module to a Workers-compatible runtime with a writable D1 binding named `DB`. The server initializes the wordrooms and answer_deck tables on first room creation. Use a separate database for staging. Redeploy the Worker after changing the server or dictionaries.
+
+A browser keeps its player key in local storage. Names are display labels, not verified accounts. Keep room links private. Rooms expire after 24 hours, and expired records are removed when a new room is created. The server processes deadlines when the next request arrives, using the latest draft received before expiry. Polling latency can delay what the other player sees.
+
+## Dictionaries
+
+The game accepts 12,653 five-letter guesses and selects answers from a filtered set of 5,068 words. The server reserves four words per room across all games, including rooms that nobody joins. One rotation covers 1,267 rooms. A new shuffle keeps the most recent quarter out of the first quarter of the next rotation.
+
+The lists use [an-array-of-english-words](https://www.npmjs.com/package/an-array-of-english-words), filtered for answers with [dictionary-en](https://www.npmjs.com/package/dictionary-en) and [nspell](https://www.npmjs.com/package/nspell). See [MIT.txt](dictionary/MIT.txt) and [SCOWL.txt](dictionary/SCOWL.txt) for third-party notices.
+
+To regenerate the lists from the repository root, run the following commands.
+
+```sh
+npm install --no-save --package-lock=false an-array-of-english-words@2.0.0 dictionary-en@4.0.0 nspell@2.1.5
+node dictionary/generate.mjs
+npm test
+```
+
+Review both generated files before committing. The answer count must be divisible by four. An active database retains its current rotation until the next shuffle.

@@ -1,0 +1,8 @@
+node_modules/
+.vercel/
+.openai/
+dist/
+.env*
+*.sqlite*
+*.log
+.DS_Store
