@@ -25,21 +25,31 @@ const skip = new Set(
 list = [...new Set(list)].filter((w) => defined.has(w) && !skip.has(w))
 list.length -= list.length % 4 // each room takes four
 fs.writeFileSync(new URL('./answers.txt', import.meta.url), list.join(' ').toUpperCase() + '\n')
+// A guess must mean something: a Wordset word, a form of one (trees, boxed, flies), or a word in the
+// standard spelling dictionary, which covers what Wordset omits (which, their, froze).
+const bases = (w) =>
+  [
+    [/s$/, ''],
+    [/es$/, ''],
+    [/ies$/, 'y'],
+    [/d$/, ''],
+    [/ed$/, ''],
+    [/ied$/, 'y'],
+    [/r$/, ''],
+    [/er$/, ''],
+  ]
+    .filter(([end]) => end.test(w))
+    .map(([end, put]) => w.replace(end, put))
+    .filter((b) => b.length > 2)
+const meant = (w) => defined.has(w) || spell.correct(w) || bases(w).some((b) => defined.has(b))
+// dwyl holds names and fragments, so take only its words that Wordset itself defines.
+const extra = fs
+  .readFileSync(dwyl + '/words_alpha.txt', 'utf8')
+  .split(/\s+/)
+  .filter((w) => defined.has(w))
 fs.writeFileSync(
   new URL('./guesses.txt', import.meta.url),
-  // dwyl holds names and fragments, so take only its words that Wordset also defines.
-  [
-    ...new Set(
-      all
-        .concat(
-            fs
-              .readFileSync(dwyl + '/words_alpha.txt', 'utf8')
-              .split(/\s+/)
-              .filter((w) => defined.has(w)),
-          )
-        .filter((w) => /^[a-z]{5}$/.test(w)),
-    ),
-  ]
+  [...new Set(all.concat(extra).filter((w) => /^[a-z]{5}$/.test(w) && meant(w)))]
     .join(' ')
     .toUpperCase() + '\n',
 )

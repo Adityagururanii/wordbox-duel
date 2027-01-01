@@ -169,6 +169,9 @@ assert.equal(y.run('mine()'), true)
 const boardState = 'JSON.stringify(boards.map(b=>b.tiles.map(t=>[t.textContent,t.className])))'
 assert.equal(x.run(boardState), y.run(boardState))
 console.log('Two client scripts synced')
+const accepted = new Set(fs.readFileSync('dictionary/guesses.txt', 'utf8').trim().split(/\s+/))
+for (const w of ['WHICH', 'THEIR', 'TREES', 'BOXES', 'FLIES']) assert(accepted.has(w), w)
+for (const w of ['AARGH', 'ZHOMO', 'YRIVD', 'VIJAY']) assert(!accepted.has(w), w)
 // An unknown word turns red only on Enter, and uses no try.
 const red = "boards[0].tiles.some(t=>t.className.includes('bad'))"
 y.run("for(let l of 'XZQZX')type(l)")

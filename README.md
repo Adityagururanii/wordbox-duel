@@ -66,9 +66,9 @@ A browser keeps its player key in local storage. Names are display labels, not v
 
 ## Dictionaries
 
-The game accepts 12,717 five-letter guesses and selects answers from a filtered set of 3,052 words. The server reserves four words per room across all games, including rooms that nobody joins. One rotation covers 763 rooms. A new shuffle keeps the most recent quarter out of the first quarter of the next rotation.
+The game accepts 6,908 five-letter guesses and selects answers from a filtered set of 3,052 words. The server reserves four words per room across all games, including rooms that nobody joins. One rotation covers 763 rooms. A new shuffle keeps the most recent quarter out of the first quarter of the next rotation.
 
-The lists use [an-array-of-english-words](https://www.npmjs.com/package/an-array-of-english-words), filtered for answers with [dictionary-en](https://www.npmjs.com/package/dictionary-en) [nspell](https://www.npmjs.com/package/nspell) and the headwords in [Wordset](https://github.com/wordset/wordset-dictionary) (CC BY-SA 4.0). Guesses also include words from [dwyl/english-words](https://github.com/dwyl/english-words) (public domain) that Wordset defines. The interface embeds the Fredoka font ([licence](licenses/Fredoka-OFL.txt)). See [MIT.txt](dictionary/MIT.txt), [SCOWL.txt](dictionary/SCOWL.txt) and [WORDSET.txt](dictionary/WORDSET.txt) for third-party notices.
+The lists use [an-array-of-english-words](https://www.npmjs.com/package/an-array-of-english-words), filtered for answers with [dictionary-en](https://www.npmjs.com/package/dictionary-en) [nspell](https://www.npmjs.com/package/nspell) and the headwords in [Wordset](https://github.com/wordset/wordset-dictionary) (CC BY-SA 4.0). Every guess has a meaning: it is a Wordset word, a form of one, or in the spelling dictionary. Some come from [dwyl/english-words](https://github.com/dwyl/english-words) (public domain). The interface embeds the Fredoka font ([licence](licenses/Fredoka-OFL.txt)). See [MIT.txt](dictionary/MIT.txt), [SCOWL.txt](dictionary/SCOWL.txt) and [WORDSET.txt](dictionary/WORDSET.txt) for third-party notices.
 
 To regenerate the lists from the repository root, run the following commands.
 
