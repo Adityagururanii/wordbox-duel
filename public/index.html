@@ -995,24 +995,27 @@
     .tile.c1,
     .tile.c2,
     .tile.c3 {
-      animation: reveal 0.3s cubic-bezier(0.16, 1, 0.3, 1) backwards;
+      animation: reveal 0.18s cubic-bezier(0.16, 1, 0.3, 1) backwards;
     }
     .tile:nth-child(5n + 2) {
-      animation-delay: 60ms;
+      animation-delay: 30ms;
     }
     .tile:nth-child(5n + 3) {
-      animation-delay: 120ms;
+      animation-delay: 60ms;
     }
     .tile:nth-child(5n + 4) {
-      animation-delay: 180ms;
+      animation-delay: 90ms;
     }
     .tile:nth-child(5n) {
-      animation-delay: 240ms;
+      animation-delay: 120ms;
     }
     @keyframes reveal {
       from {
         transform: scaleY(0.08);
       }
+    }
+    .tile.next.pending {
+      background: color-mix(in srgb, var(--p) 55%, white);
     }
     .tile.next.bad {
       box-shadow: inset 0 0 0 2px #a72941;
@@ -1538,6 +1541,9 @@
         offline = false,
         dead = false,
         rejected = '',
+        dictionary = null,
+        sent = 0,
+        applied = 0,
         wasMine = false
       $('#code').value = id
       const mine = () => s && !s.waiting && !s.done && s.turn === s.p
@@ -1776,16 +1782,20 @@
       onhashchange = () => location.reload()
       async function request(action) {
         const name = (nickname.value || '').trim()
-        if (busy) {
+        if (busy && (action !== 'guess' || submitting)) {
           if (action === 'guess' || action === 'select' || action === 'draft')
             queued = { action, end: s.end }
           return
         }
         busy = true
         $('#err').textContent = ''
-        let sent = Date.now(),
-          old = s
-        submitting = action === 'guess'
+        const started = Date.now(),
+          order = ++sent
+        let old = s
+        if (action === 'guess') {
+          submitting = true
+          render()
+        }
         try {
           let r = await fetch('/play', {
             method: 'POST',
@@ -1794,6 +1804,10 @@
             signal: AbortSignal.timeout(7000),
           })
           let data = await r.json()
+          // A slower, older reply must not overwrite a newer state.
+          if (order < applied) return
+          old = s
+          if (!data.error) applied = order
           if (data.error) {
             $('#err').textContent = data.error
             if (!s) return
@@ -1819,7 +1833,7 @@
           )
             return
           if (!old || old.end !== data.end || offline)
-            offset = data.now - Math.round((sent + Date.now()) / 2)
+            offset = data.now - Math.round((started + Date.now()) / 2)
           s = data
           offline = false
           if (s.done) count()
@@ -1846,7 +1860,10 @@
           $('#err').textContent = 'Connection lost. Try again.'
           $('.hint').textContent = 'Reconnecting…'
         } finally {
-          submitting = false
+          if (action === 'guess') {
+            submitting = false
+            if (s) render()
+          }
           busy = false
           if (queued) {
             let q = queued
@@ -1999,7 +2016,7 @@
                   : next
                     ? ' next' +
                     (k === draft.length ? ' cursor' : letter ? ' typed' : '') +
-                    (invalid ? ' bad' : '')
+                    (invalid ? ' bad' : submitting ? ' pending' : '')
                     : ''),
             )
             paint(tile, letter)
@@ -2050,7 +2067,10 @@
         )
           return
         if (l === '+') {
-          if (draft.length === 5) request('guess')
+          if (draft.length === 5 && dictionary && !dictionary.has(draft)) {
+            rejected = draft
+            render()
+          } else if (draft.length === 5) request('guess')
           else $('.hint').textContent = 'Enter all five letters first'
           return
         }
@@ -2062,9 +2082,27 @@
         render()
         if (s.shared) request('draft')
       }
+      // Act on touch down; the click that follows is only for keyboard activation.
+      $('#keys').onpointerdown = (e) => {
+        const button = e.target.closest('button')
+        if (button && e.button === 0) type(button.dataset.k)
+      }
       $('#keys').onclick = (e) => {
         const button = e.target.closest('button')
-        if (button) type(button.dataset.k)
+        if (button && e.detail === 0) type(button.dataset.k)
+      }
+      async function loadWords() {
+        try {
+          const r = await fetch('/play', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ key, action: 'words' }),
+          })
+          const { words } = await r.json()
+          if (words) dictionary = new Set(words.match(/.{5}/g))
+        } catch {
+          setTimeout(loadWords, 5000) // until then the server does the checking
+        }
       }
       // Mouse and touch presses must not take focus, or a later Enter would repeat them.
       $('#keys').onmousedown = $('#boards').onmousedown = (e) => e.preventDefault()
@@ -2100,7 +2138,7 @@
       setInterval(tick, 100)
       function sync() {
         if (s && !s.done && !busy && !dead) request('poll')
-        setTimeout(sync, s && !s.waiting && !mine() && !document.hidden ? 600 : 1500)
+        setTimeout(sync, s && !s.waiting && !mine() && !document.hidden ? 350 : 1500)
       }
       sync()
       if (id && store.accept === id) {
@@ -2108,6 +2146,7 @@
         request('join')
       } else if (id && store['room' + id] === key) request('poll')
       watchFriends()
+      loadWords()
     </script>
   </body>
 </html>

@@ -203,6 +203,11 @@ async function play(db, body) {
       : ''
   if (!/^[a-f0-9]{32}$/.test(key)) throw Error('Invalid player')
   if (SOCIAL.includes(action)) return social(db, body, display)
+  // The page checks words itself, so an unknown one turns red without waiting for a round trip.
+  if (action === 'words') {
+    const row = await extra(db, "SELECT group_concat(word,'') AS list FROM words")
+    return { words: [...valid].join('') + (row?.list ?? '') }
+  }
   let now = Date.now()
   if (action === 'create') {
     await db
