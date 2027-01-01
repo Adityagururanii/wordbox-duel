@@ -169,28 +169,6 @@ assert.equal(y.run('mine()'), true)
 const boardState = 'JSON.stringify(boards.map(b=>b.tiles.map(t=>[t.textContent,t.className])))'
 assert.equal(x.run(boardState), y.run(boardState))
 console.log('Two client scripts synced')
-// The Vercel function refuses unknown words before they reach the match server.
-const { default: proxy } = await import('./api/play.mjs')
-const realFetch = globalThis.fetch
-let forwarded
-globalThis.fetch = async (_, opts) => {
-  forwarded = JSON.parse(opts.body)
-  return Response.json({})
-}
-const viaProxy = async (body) => {
-  let out
-  forwarded = undefined
-  const res = { setHeader() {}, status: () => res, json: (v) => (out = v), end() {} }
-  await proxy({ method: 'POST', body }, res)
-  return out
-}
-assert.match((await viaProxy({ action: 'guess', guess: 'AARGH' })).error, /dictionary/)
-assert.equal(forwarded, undefined)
-await viaProxy({ action: 'draft', guess: 'AARGH' })
-assert.equal(forwarded.guess, 'AARG')
-await viaProxy({ action: 'guess', guess: 'HOUSE' })
-assert.equal(forwarded.guess, 'HOUSE')
-globalThis.fetch = realFetch
 const accepted = new Set(fs.readFileSync('dictionary/guesses.txt', 'utf8').trim().split(/\s+/))
 for (const w of ['WHICH', 'THEIR', 'TREES', 'BOXES', 'FLIES']) assert(accepted.has(w), w)
 for (const w of ['AARGH', 'ZHOMO', 'YRIVD', 'VIJAY']) assert(!accepted.has(w), w)

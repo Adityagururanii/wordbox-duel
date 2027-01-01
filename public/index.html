@@ -1846,7 +1846,7 @@
       setInterval(tick, 100)
       function sync() {
         if (s && !s.done && !busy && !dead) request('poll')
-        setTimeout(sync, s && !s.waiting && !mine() && !document.hidden ? 220 : 950)
+        setTimeout(sync, s && !s.waiting && !mine() && !document.hidden ? 600 : 1500)
       }
       sync()
       if (id && store['room' + id] === key) request('poll')

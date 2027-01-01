@@ -42,7 +42,8 @@ Tests cover two-client synchronization, hidden answers, scoring, dictionary vali
 | Path | Purpose |
 | --- | --- |
 | `public/index.html` | Responsive interface, keyboard, timer, invitations and live polling |
-| `api/play.mjs` | Vercel function that checks guesses against the word list and forwards requests to the match server |
+| `api/play.mjs` | Vercel function that forwards game requests to the match server |
+| `wrangler.jsonc` | Cloudflare Worker and D1 settings for the match server |
 | `vercel.json` | Static output and the rewrite from /play to the function |
 | `server.mjs` | Authoritative turn handling, validation, scoring, room state and answer selection |
 | `build.mjs` | Bundles the HTML and dictionaries into a single Worker module |
@@ -52,15 +53,17 @@ Tests cover two-client synchronization, hidden answers, scoring, dictionary vali
 
 ## Hosting
 
-The production frontend and API proxy run on Vercel. The existing match server runs separately on ChatGPT Sites with a Cloudflare D1 database. Both addresses use the same rooms. Deploying the frontend alone leaves server logic unchanged.
+The production frontend and API proxy run on Vercel. The match server runs on Cloudflare Workers with a D1 database. Deploying the frontend alone leaves server logic unchanged.
 
 ### Vercel
 
-Import this repository at its root, or run `npx vercel --prod` from a linked checkout. The static output directory is `public`. The proxy defaults to the existing public match endpoint. Set `WORDBOX_PLAY_URL` to the full HTTPS /play endpoint of your own Worker for an isolated deployment. Keep development traffic on the local server to avoid using production rooms.
+Import this repository at its root, or run `npx vercel --prod` from a linked checkout. The static output directory is `public`. Set `WORDBOX_PLAY_URL` in the project to the full HTTPS /play endpoint of your Worker; without it the proxy uses the original public match endpoint. Keep development traffic on the local server to avoid using production rooms.
 
 ### Match server
 
-Run `npm run build:worker` to produce `dist/server/index.js`. Deploy this module to a Workers-compatible runtime with a writable D1 binding named `DB`. The server initializes the wordrooms and answer_deck tables on first room creation. Use a separate database for staging. Redeploy the Worker after changing the server or dictionaries.
+Sign in with `npx wrangler login`, then run `npm run deploy:worker`. For your own copy, first run `npx wrangler d1 create wordbox-duel` and put the returned ID in `wrangler.jsonc`. The server creates its tables on first room creation. Redeploy after changing the server or dictionaries.
+
+The Workers free plan allows 100,000 requests a day. Each open game polls about once or twice a second per player.
 
 A browser keeps its player key in local storage. Names are display labels, not verified accounts. Keep room links private. Rooms expire after 24 hours, and expired records are removed when a new room is created. The server processes deadlines when the next request arrives, using the latest draft received before expiry. Polling latency can delay what the other player sees.
 

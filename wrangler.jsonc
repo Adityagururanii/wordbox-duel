@@ -1,0 +1,15 @@
+// The match server. Deploy with: npm run deploy:worker
+{
+  "$schema": "https://unpkg.com/wrangler/config-schema.json",
+  "name": "wordbox-duel",
+  "main": "dist/server/index.js",
+  "compatibility_date": "2026-11-01",
+  "workers_dev": true,
+  "d1_databases": [
+    {
+      "binding": "DB",
+      "database_name": "wordbox-duel",
+      "database_id": "b5f53572-8fc0-48df-9f92-431577691349"
+    }
+  ]
+}

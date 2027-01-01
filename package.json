@@ -6,6 +6,7 @@
   "engines": {"node": ">=24"},
   "scripts": {
     "build:worker": "node build.mjs",
+    "deploy:worker": "node build.mjs && npx wrangler deploy",
     "start": "node build.mjs && node local.mjs",
     "test": "node build.mjs && node test.mjs"
   }
